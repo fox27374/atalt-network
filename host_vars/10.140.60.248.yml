@@ -7,6 +7,9 @@ firewall_host_rules:
   - port: 8080-8082
     proto: tcp
     comment: podman web
+  - port: 8443
+    proto: tcp
+    comment: mdt gui
 firewall_trusted_interfaces:
   - cilium_host
   - cilium_net
