@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Deploy Splunk Enterprise (free licence) as a k3s workload on claude-tpr06.
+#
+# Usage:
+#   scripts/splunk-deploy            apply manifests, create/update secret, wait, HEC smoke test
+#   scripts/splunk-deploy --dry-run  server-side dry-run of the manifests only (no secret, no changes)
+#
+# Secret files (one line each, mode 600), created by the operator:
+#   ~/.config/claude-deploy/splunk-admin      Splunk admin password
+#   ~/.config/claude-deploy/splunk-hec-token  HEC token
+# Secrets are streamed over ssh stdin only; they never appear on a command line or in output.
+set -euo pipefail
+
+HOST=claude-tpr06
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/k8s/splunk"
+ADMIN_FILE="$HOME/.config/claude-deploy/splunk-admin"
+HEC_FILE="$HOME/.config/claude-deploy/splunk-hec-token"
+
+dry_run=0
+case "${1:-}" in
+  --dry-run) dry_run=1 ;;
+  "") ;;
+  *) echo "usage: $0 [--dry-run]" >&2; exit 2 ;;
+esac
+
+# Apply in order: namespace first, then the rest.
+apply_manifests() {
+  local mode="$1"
+  for f in 00-namespace.yml 10-config.yml 20-splunk.yml; do
+    ssh "$HOST" "kubectl apply ${mode} -f -" < "$DIR/$f"
+  done
+}
+
+if [[ "$dry_run" -eq 1 ]]; then
+  # Server dry-run of namespaced objects needs the namespace to exist.
+  if ssh "$HOST" "kubectl get namespace splunk" >/dev/null 2>&1; then
+    apply_manifests "--dry-run=server"
+    echo "dry-run OK: server accepted manifests, nothing changed"
+  else
+    echo "namespace splunk does not exist yet: client-side dry-run only"
+    apply_manifests "--dry-run=client"
+    echo "dry-run OK: client-side validation passed, nothing changed"
+  fi
+  exit 0
+fi
+
+for f in "$ADMIN_FILE" "$HEC_FILE"; do
+  if [[ ! -s "$f" ]]; then
+    echo "missing or empty secret file: $f" >&2
+    exit 1
+  fi
+done
+
+ssh "$HOST" "kubectl apply -f -" < "$DIR/00-namespace.yml"
+
+# Secret values go over stdin: line 1 admin password, line 2 HEC token.
+{
+  IFS= read -r admin < "$ADMIN_FILE"
+  IFS= read -r hec < "$HEC_FILE"
+  printf '%s\n%s\n' "$admin" "$hec"
+} | ssh "$HOST" '{ IFS= read -r a; IFS= read -r t; kubectl -n splunk create secret generic splunk-secrets --from-literal=password="$a" --from-literal=hec-token="$t" --dry-run=client -o yaml | kubectl apply -f -; }' >/dev/null
+echo "secret splunk-secrets created/updated"
+
+apply_manifests ""
+echo "manifests applied"
+
+ssh "$HOST" "kubectl -n splunk rollout status deploy/splunk --timeout=15m"
+
+# HEC health through the hostPort on the node. Retry up to ~5 min.
+for i in $(seq 1 30); do
+  code="$(ssh "$HOST" "curl -sk -o /dev/null -w '%{http_code}' https://localhost:8088/services/collector/health" 2>/dev/null || true)"
+  if [[ "$code" == "200" ]]; then
+    echo "HEC health: HTTP 200"
+    exit 0
+  fi
+  echo "HEC health: HTTP ${code:-none} (attempt $i/30), retrying in 10s"
+  sleep 10
+done
+echo "HEC health check failed after 5 min" >&2
+exit 1

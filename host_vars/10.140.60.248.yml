@@ -10,6 +10,9 @@ firewall_host_rules:
   - port: 8443
     proto: tcp
     comment: mdt gui
+  - port: 8088
+    proto: tcp
+    comment: splunk hec
 firewall_trusted_interfaces:
   - cilium_host
   - cilium_net

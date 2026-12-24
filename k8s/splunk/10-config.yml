@@ -1,0 +1,29 @@
+---
+# splunk-ansible defaults, read by the image via SPLUNK_DEFAULTS_URL.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: splunk-defaults
+  namespace: splunk
+data:
+  default.yml: |
+    splunk:
+      conf:
+        - key: indexes
+          value:
+            directory: /opt/splunk/etc/apps/lnxnet/local
+            content:
+              lnxnet_logs:
+                datatype: event
+                homePath: $SPLUNK_DB/lnxnet_logs/db
+                coldPath: $SPLUNK_DB/lnxnet_logs/colddb
+                thawedPath: $SPLUNK_DB/lnxnet_logs/thaweddb
+                frozenTimePeriodInSecs: 2592000
+                maxTotalDataSizeMB: 10000
+              lnxnet_metrics:
+                datatype: metric
+                homePath: $SPLUNK_DB/lnxnet_metrics/db
+                coldPath: $SPLUNK_DB/lnxnet_metrics/colddb
+                thawedPath: $SPLUNK_DB/lnxnet_metrics/thaweddb
+                frozenTimePeriodInSecs: 2592000
+                maxTotalDataSizeMB: 8000
