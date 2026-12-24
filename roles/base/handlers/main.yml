@@ -13,4 +13,7 @@
 
 - name: Restart Bird
   ansible.builtin.import_tasks: restart_bird.yml
+
+- name: Reapply NIC offload
+  ansible.builtin.import_tasks: reapply_nic_offload.yml
 ...

@@ -1,0 +1,5 @@
+---
+- name: Reapply NIC offload
+  become: yes
+  ansible.builtin.command: nmcli device reapply {{ nic_offload_off }}
+...

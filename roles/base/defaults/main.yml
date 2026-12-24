@@ -4,4 +4,6 @@ setup_fail2ban: false
 setup_ntp: false
 setup_ssh: false
 setup_bird: false
+# NetworkManager connection to disable TSO/GSO/GRO on (e1000e hang workaround); empty = off
+nic_offload_off: ""
 ...

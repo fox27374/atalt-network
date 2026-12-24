@@ -36,4 +36,10 @@
   tags: bird
   when:
     - setup_bird
+
+- name: Setup NIC offload workaround
+  ansible.builtin.import_tasks: setup_nic_offload.yml
+  tags: nic
+  when:
+    - nic_offload_off | length > 0
 ...

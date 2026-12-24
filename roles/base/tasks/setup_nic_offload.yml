@@ -1,0 +1,16 @@
+---
+# e1000e "Detected Hardware Unit Hang" workaround: disable TSO/GSO/GRO on the NM connection.
+- name: Read current offload settings
+  ansible.builtin.command: nmcli -g ethtool.feature-tso,ethtool.feature-gso,ethtool.feature-gro connection show {{ nic_offload_off }}
+  register: nic_offload_state
+  changed_when: false
+
+- name: Disable TSO/GSO/GRO on {{ nic_offload_off }}
+  become: yes
+  ansible.builtin.command: nmcli connection modify {{ nic_offload_off }} ethtool.feature-tso off ethtool.feature-gso off ethtool.feature-gro off
+  when: nic_offload_state.stdout_lines | select('equalto', 'off') | list | length < 3
+  notify: Reapply NIC offload
+
+- name: Apply now without dropping the link
+  ansible.builtin.meta: flush_handlers
+...

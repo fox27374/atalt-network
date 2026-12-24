@@ -2,4 +2,6 @@
 # ataltpr05.lnxnet.org
 # MicroShift/OVN needs firewalld; managed separately.
 firewall_enabled: false
+# e1000e Hardware Unit Hang (Dec 2026): TSO/GSO/GRO off on the bridge-slave NIC.
+nic_offload_off: enp0s25
 ...
