@@ -1,0 +1,108 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: splunk-var
+  namespace: splunk
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: splunk
+  namespace: splunk
+  labels:
+    app: splunk
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: splunk
+  template:
+    metadata:
+      labels:
+        app: splunk
+    spec:
+      # Lets the splunk user (uid 41812 in the image) write the PVC.
+      securityContext:
+        fsGroup: 41812
+      containers:
+        - name: splunk
+          image: splunk/splunk:9.4.18
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: SPLUNK_START_ARGS
+              value: --accept-license
+            - name: SPLUNK_GENERAL_TERMS
+              value: --accept-sgt-current-at-splunk-com
+            - name: SPLUNK_DEFAULTS_URL
+              value: /tmp/defaults/default.yml
+            - name: SPLUNK_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: splunk-secrets
+                  key: password
+            - name: SPLUNK_HEC_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: splunk-secrets
+                  key: hec-token
+          ports:
+            - name: web
+              containerPort: 8000
+            - name: hec
+              containerPort: 8088
+              hostPort: 8088
+          resources:
+            requests:
+              memory: 3Gi
+              cpu: 500m
+            limits:
+              memory: 4Gi
+          startupProbe:
+            tcpSocket:
+              port: 8088
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: 8088
+            periodSeconds: 15
+            failureThreshold: 3
+          volumeMounts:
+            - name: defaults
+              mountPath: /tmp/defaults
+              readOnly: true
+            - name: var
+              mountPath: /opt/splunk/var
+      volumes:
+        - name: defaults
+          configMap:
+            name: splunk-defaults
+        - name: var
+          persistentVolumeClaim:
+            claimName: splunk-var
+---
+# No Route/Ingress/NodePort on purpose: the web UI is reached only via port-forward.
+apiVersion: v1
+kind: Service
+metadata:
+  name: splunk
+  namespace: splunk
+spec:
+  type: ClusterIP
+  selector:
+    app: splunk
+  ports:
+    - name: web
+      port: 8000
+      targetPort: 8000
+    - name: hec
+      port: 8088
+      targetPort: 8088
