@@ -2,4 +2,6 @@
 # ataltpr05.lnxnet.org
 # MicroShift/OVN needs firewalld; managed separately.
 firewall_enabled: false
+# Splunk HEC down (hec.lnxnet.org -> tpr05 router, 503): its retry errors flooded /var/log/messages (~1 GB/day).
+otel_hec_enabled: false
 ...
