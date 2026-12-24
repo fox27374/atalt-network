@@ -1,5 +1,6 @@
 ---
+# nmcli device reapply cannot change ethtool settings; set them live directly.
 - name: Reapply NIC offload
   become: yes
-  ansible.builtin.command: nmcli device reapply {{ nic_offload_off }}
+  ansible.builtin.command: ethtool -K {{ nic_offload_off }} tso off gso off gro off
 ...

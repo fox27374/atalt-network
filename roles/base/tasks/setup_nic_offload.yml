@@ -11,6 +11,6 @@
   when: nic_offload_state.stdout_lines | select('equalto', 'off') | list | length < 3
   notify: Reapply NIC offload
 
-- name: Apply now without dropping the link
+- name: Apply now
   ansible.builtin.meta: flush_handlers
 ...
