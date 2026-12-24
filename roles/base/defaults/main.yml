@@ -4,4 +4,6 @@ setup_fail2ban: false
 setup_ntp: false
 setup_ssh: false
 setup_bird: false
+# false = no Splunk HEC export (nop exporter); stops retry-error log flood when Splunk is down
+otel_hec_enabled: true
 ...

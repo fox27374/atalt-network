@@ -32,10 +32,10 @@ ntp_servers:
   - 2.debian.pool.ntp.org
   - 3.debian.pool.ntp.org
 
-splunk_hec_url: https://hec.lnxnet.org/services/collector
+splunk_hec_url: https://ataltpr06.lnxnet.org:8088/services/collector
 # Defined in group_vars/all/vault.yml (ansible-vault encrypted)
 splunk_hec_token: "{{ vault_splunk_hec_token }}"
-# HEC route currently has a self-signed cert; set splunk_hec_ca_cert (PEM content) to enable verification
+# HEC (Splunk on tpr06) has a self-signed cert; set splunk_hec_ca_cert (PEM content) to enable verification
 splunk_hec_insecure_skip_verify: true
 
 wireguard: true

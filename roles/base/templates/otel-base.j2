@@ -36,6 +36,7 @@ processors:
           enabled: false
 
 exporters:
+{% if otel_hec_enabled %}
   # Metrics + Events
   splunk_hec/metrics:
     token: "{{ splunk_hec_token }}"
@@ -66,6 +67,9 @@ exporters:
 {% else %}
       insecure_skip_verify: {{ splunk_hec_insecure_skip_verify | bool | lower }}
 {% endif %}
+{% else %}
+  nop:
+{% endif %}
 
 service:
   pipelines:
@@ -76,7 +80,7 @@ service:
       - batch
       - resourcedetection
       exporters:
-      - splunk_hec/metrics
+      - {{ 'splunk_hec/metrics' if otel_hec_enabled else 'nop' }}
     logs:
       receivers:
       - journald
@@ -85,7 +89,7 @@ service:
       - batch
       - resourcedetection
       exporters:
-      - splunk_hec/logs
+      - {{ 'splunk_hec/logs' if otel_hec_enabled else 'nop' }}
 
   extensions:
   - health_check
