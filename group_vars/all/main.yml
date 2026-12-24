@@ -41,4 +41,7 @@ splunk_hec_insecure_skip_verify: true
 wireguard: true
 
 wireguard_role: client
+
+# Splunk HEC is down (hec.lnxnet.org -> tpr05 router answers 503); its retry errors flood /var/log/messages. Set true again when Splunk is back.
+otel_hec_enabled: false
 ...
