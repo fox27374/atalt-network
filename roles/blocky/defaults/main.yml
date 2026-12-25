@@ -2,7 +2,6 @@
 blocky_image: ghcr.io/0xerr0r/blocky:v0.39.0
 blocky_dir: /etc/blocky
 blocky_quadlet_dir: /etc/containers/systemd
-# 53 once Technitium is stopped; 5353 for a trial while Technitium holds 53
 blocky_dns_port: 53
 # API/metrics; loopback only, open firewall 4000 and set 10.x LAN IP here if remote access is wanted
 blocky_http_bind: 127.0.0.1

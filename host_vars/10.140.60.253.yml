@@ -7,12 +7,6 @@ firewall_host_rules:
   - port: 53
     proto: udp
     comment: dns
-  - port: 5380
-    proto: tcp
-    comment: technitium web
-  - port: 53443
-    proto: tcp
-    comment: technitium web
 firewall_trusted_interfaces:
   - wg0
 otel_prometheus_scrapes:

@@ -1,0 +1,9 @@
+---
+- name: Gateway API via Cilium
+  hosts: 10.140.60.248
+  become: false
+  gather_facts: true
+  roles:
+    - role: gateway
+      tags: [gateway]
+...

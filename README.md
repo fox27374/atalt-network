@@ -43,3 +43,13 @@ Canary first, then everything:
 
     ansible-playbook firewall.yml --limit 10.140.60.252
     ansible-playbook firewall.yml
+
+## Gateway
+
+`gateway.yml` applies the shared Cilium Gateway `lan-gateway` (namespace `gateway`, 10.140.60.100, HTTPS on `*.lnxnet.org`, HTTP redirects to HTTPS) and its wildcard certificate. See `roles/gateway/README.md`.
+
+Run from rp01:
+
+    ~/venv-ansible/bin/ansible-playbook gateway.yml
+
+Services add an HTTPRoute with parentRef pointing to `lan-gateway` in namespace `gateway`; external-dns watches these routes and creates DNS records.

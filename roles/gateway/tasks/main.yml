@@ -1,0 +1,30 @@
+---
+- name: Apply Gateway namespace
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, -]
+    stdin: "{{ lookup('ansible.builtin.file', '00-namespace.yml') }}"
+  register: gateway_namespace_result
+  changed_when: gateway_namespace_result.stdout_lines | select('search', 'configured|created') | list | length > 0
+
+- name: Apply Gateway manifests
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, -]
+    stdin: "{{ lookup('ansible.builtin.template', item) }}"
+  loop:
+    - 10-certificate.yml.j2
+    - 20-gateway.yml.j2
+    - 30-http-redirect.yml.j2
+    - 40-l2policy.yml.j2
+  register: gateway_manifests
+  changed_when: gateway_manifests.stdout_lines | select('search', 'configured|created') | list | length > 0
+
+- name: Wait for Certificate Ready
+  ansible.builtin.command:
+    argv: [kubectl, -n, "{{ gateway_namespace }}", wait, certificate/lan-wildcard-tls, --for=condition=Ready, --timeout=10m]
+  changed_when: false
+
+- name: Wait for Gateway Programmed
+  ansible.builtin.command:
+    argv: [kubectl, -n, "{{ gateway_namespace }}", wait, gateway/{{ gateway_name }}, --for=condition=Programmed, --timeout=5m]
+  changed_when: false
+...

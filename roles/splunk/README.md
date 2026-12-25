@@ -29,12 +29,13 @@ Secret values are passed on stdin and `no_log` is set; they never appear in outp
 
 ## UI access
 
-The free licence has no login, so the web UI must stay unrouted (no Service of type
-NodePort/LoadBalancer, no Route/Ingress). Reach it with a port-forward:
+Access the web UI at **https://splunk.lnxnet.org** (LAN only via the gateway; free licence, no login required).
+
+Port-forward still works as a fallback:
 
     ssh -L 8000:localhost:8000 claude-tpr06 'kubectl -n splunk port-forward svc/splunk 8000:8000'
 
-Then open http://localhost:8000 on the Mac.
+Then open http://localhost:8000.
 
 ## Rollback
 

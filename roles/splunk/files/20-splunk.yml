@@ -89,7 +89,7 @@ spec:
           persistentVolumeClaim:
             claimName: splunk-var
 ---
-# No Route/Ingress/NodePort on purpose: the web UI is reached only via port-forward.
+# UI reached via gateway (https://splunk.lnxnet.org); port-forward still works as fallback.
 apiVersion: v1
 kind: Service
 metadata:
