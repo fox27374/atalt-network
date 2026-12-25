@@ -6,12 +6,21 @@ metadata:
   namespace: splunk
 spec:
   parentRefs:
-    - name: lan-gateway
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: lan-gateway
       namespace: gateway
       sectionName: https
   hostnames:
     - splunk.lnxnet.org
   rules:
-    - backendRefs:
-        - name: splunk
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: splunk
           port: 8000
+          weight: 1

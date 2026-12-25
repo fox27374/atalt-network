@@ -8,13 +8,19 @@ metadata:
     external-dns.alpha.kubernetes.io/controller: ignore
 spec:
   parentRefs:
-    - name: {{ gateway_name }}
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: {{ gateway_name }}
       namespace: {{ gateway_namespace }}
       sectionName: http
   hostnames:
     - "*.{{ gateway_domain }}"
   rules:
-    - filters:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
         - type: RequestRedirect
           requestRedirect:
             scheme: https

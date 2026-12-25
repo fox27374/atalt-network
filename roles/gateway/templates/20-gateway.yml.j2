@@ -16,7 +16,9 @@ spec:
       tls:
         mode: Terminate
         certificateRefs:
-          - name: lan-wildcard-tls
+          - group: ""
+            kind: Secret
+            name: lan-wildcard-tls
       allowedRoutes:
         namespaces:
           from: All
