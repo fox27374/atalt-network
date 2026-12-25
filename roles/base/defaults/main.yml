@@ -6,4 +6,6 @@ setup_ssh: false
 setup_bird: false
 # false = no Splunk HEC export (nop exporter); stops retry-error log flood when Splunk is down
 otel_hec_enabled: true
+# Prometheus endpoints otel scrapes and ships with the host metrics: [{job: name, targets: ["host:port"], interval: 30s}]
+otel_prometheus_scrapes: []
 ...
