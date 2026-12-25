@@ -46,7 +46,7 @@ Dashboard Studio app, LAN only, at https://splunk.lnxnet.org/app/lnxnet_perf:
 - `dns_blocky`: Blocky rates, latency, top clients and domains (metrics plus `queryLog` events in `lnxnet_logs`).
 
 Files live in `files/apps/lnxnet_perf/`. The play turns them into ConfigMap `splunk-app-lnxnet-perf`
-and mounts it read-only into the pod, so changes go through git, not the UI. A new file needs one
+and an init container copies it into the pod at start (the image chowns `/opt/splunk`, which fails on a read-only mount). A content change rolls the pod, so a dashboard edit restarts Splunk once. Changes go through git, not the UI. A new file needs one
 entry in `splunk_app_files` (defaults/main.yml): ConfigMap keys cannot contain `/`, that list maps key to path.
 Dashboard JSON was generated and every search tested against Splunk; edit the XML directly from now on.
 
