@@ -17,13 +17,14 @@ Create the vault password file `~/.ansible/vault_pass` (never commit it):
 
 ## Vault
 
-The Splunk HEC token is not stored in the repo. Create the encrypted vault file:
+The Splunk HEC token and admin password are not stored in the repo. Create the encrypted vault file:
 
     ansible-vault create group_vars/all/vault.yml
 
 It must contain:
 
     vault_splunk_hec_token: <token>
+    vault_splunk_admin_password: <password>
 
 ## Run
 
