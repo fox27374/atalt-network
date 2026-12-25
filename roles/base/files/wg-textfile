@@ -1,0 +1,18 @@
+#!/bin/sh
+# Writes WireGuard peer metrics for the node-exporter textfile collector.
+# Handshake timestamp 0 means the peer never connected.
+set -eu
+out=/var/lib/prometheus/node-exporter/wireguard.prom
+tmp="$out.$$"
+{
+  echo '# TYPE wireguard_peer_last_handshake_timestamp_seconds gauge'
+  wg show all latest-handshakes | awk -F'\t' '{printf "wireguard_peer_last_handshake_timestamp_seconds{interface=\"%s\",peer=\"%s\"} %s\n", $1, substr($2,1,8), $3}'
+  echo '# TYPE wireguard_peer_receive_bytes_total counter'
+  wg show all transfer | awk -F'\t' '{printf "wireguard_peer_receive_bytes_total{interface=\"%s\",peer=\"%s\"} %s\n", $1, substr($2,1,8), $3}'
+  echo '# TYPE wireguard_peer_transmit_bytes_total counter'
+  wg show all transfer | awk -F'\t' '{printf "wireguard_peer_transmit_bytes_total{interface=\"%s\",peer=\"%s\"} %s\n", $1, substr($2,1,8), $4}'
+  echo '# TYPE wireguard_peer_info gauge'
+  wg show all allowed-ips | awk -F'\t' '{printf "wireguard_peer_info{interface=\"%s\",peer=\"%s\",allowed_ips=\"%s\"} 1\n", $1, substr($2,1,8), $3}'
+} > "$tmp"
+chmod 0644 "$tmp"
+mv "$tmp" "$out"

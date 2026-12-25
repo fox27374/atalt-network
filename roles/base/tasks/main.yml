@@ -31,6 +31,12 @@
   when:
     - setup_ntp
 
+- name: Setup WireGuard and BIRD monitoring
+  ansible.builtin.import_tasks: setup_netmon.yml
+  tags: netmon
+  when:
+    - setup_netmon
+
 - name: Setup bird
   ansible.builtin.import_tasks: setup_bird.yml
   tags: bird

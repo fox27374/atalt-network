@@ -11,5 +11,6 @@ splunk_app_files:
   - {key: fleet_overview.xml, path: default/data/ui/views/fleet_overview.xml}
   - {key: host_detail.xml, path: default/data/ui/views/host_detail.xml}
   - {key: dns_blocky.xml, path: default/data/ui/views/dns_blocky.xml}
+  - {key: wireguard_bird.xml, path: default/data/ui/views/wireguard_bird.xml}
   - {key: default.meta, path: metadata/default.meta}
 ...

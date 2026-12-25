@@ -54,3 +54,9 @@ Run from rp01:
     ~/venv-ansible/bin/ansible-playbook gateway.yml
 
 Services add an HTTPRoute with parentRef pointing to `lan-gateway` in namespace `gateway`; external-dns watches these routes and creates DNS records.
+
+## WireGuard and BIRD monitoring
+
+Hosts with `setup_netmon: true` (dk-gate, ataltrp01, atwatrp02) run `prometheus-bird-exporter` and a textfile-only `prometheus-node-exporter` on loopback. `wg-textfile.timer` writes WireGuard peer metrics every 30 s. otel scrapes both (`otel_prometheus_scrapes` in host_vars) and ships them to `lnxnet_metrics`; the dashboard is `wireguard_bird` in app `lnxnet_perf`. `bird.log` rotates daily (3 kept). `bird.conf` is not managed here.
+
+    ansible-playbook install_base.yml --tags netmon,otel --limit <ip>

@@ -1,0 +1,366 @@
+<dashboard version="2" theme="dark">
+  <label>WireGuard and BIRD</label>
+  <definition><![CDATA[
+{
+  "title": "WireGuard and BIRD",
+  "description": "Tunnel peers and BGP sessions from dk-gate, ataltrp01 and atwatrp02.",
+  "inputs": {
+    "input_global_trp": {
+      "type": "input.timerange",
+      "title": "Time range",
+      "options": {
+        "token": "global_time",
+        "defaultValue": "-24h@h,now"
+      }
+    }
+  },
+  "defaults": {
+    "dataSources": {
+      "ds.search": {
+        "options": {
+          "queryParameters": {
+            "earliest": "$global_time.earliest$",
+            "latest": "$global_time.latest$"
+          },
+          "refresh": "1m",
+          "refreshType": "delay"
+        }
+      }
+    }
+  },
+  "dataSources": {
+    "ds_peers_active": {
+      "type": "ds.search",
+      "name": "ds_peers_active",
+      "options": {
+        "query": "| mstats latest(_value) AS ts WHERE index=lnxnet_metrics AND metric_name=wireguard_peer_last_handshake_timestamp_seconds earliest=-15m BY host interface peer | eval age=now()-ts | stats count(eval(age<=180)) AS active"
+      }
+    },
+    "ds_peers_idle": {
+      "type": "ds.search",
+      "name": "ds_peers_idle",
+      "options": {
+        "query": "| mstats latest(_value) AS ts WHERE index=lnxnet_metrics AND metric_name=wireguard_peer_last_handshake_timestamp_seconds earliest=-15m BY host interface peer | eval age=now()-ts | stats count(eval(age>180 AND age<=86400)) AS idle"
+      }
+    },
+    "ds_peers_dead": {
+      "type": "ds.search",
+      "name": "ds_peers_dead",
+      "options": {
+        "query": "| mstats latest(_value) AS ts WHERE index=lnxnet_metrics AND metric_name=wireguard_peer_last_handshake_timestamp_seconds earliest=-15m BY host interface peer | eval age=now()-ts | stats count(eval(age>86400)) AS inactive"
+      }
+    },
+    "ds_bgp_down": {
+      "type": "ds.search",
+      "name": "ds_bgp_down",
+      "options": {
+        "query": "| mstats latest(_value) AS up WHERE index=lnxnet_metrics AND metric_name=bird_protocol_up earliest=-15m BY host name proto | where proto=\"BGP\" AND up=0 AND name!=\"CLIENT\" | stats count AS down"
+      }
+    },
+    "ds_peers": {
+      "type": "ds.search",
+      "name": "ds_peers",
+      "options": {
+        "query": "| mstats latest(_value) AS ts WHERE index=lnxnet_metrics AND metric_name=wireguard_peer_last_handshake_timestamp_seconds earliest=-15m BY host interface peer | eval age=now()-ts\n| join type=left host interface peer [| mstats latest(_value) AS i WHERE index=lnxnet_metrics AND metric_name=wireguard_peer_info earliest=-15m BY host interface peer allowed_ips | fields host interface peer allowed_ips]\n| eval status=case(age<=180,\"ACTIVE\", age<=86400,\"IDLE\", true(),\"INACTIVE\"), \"last handshake\"=if(ts=0,\"never\",tostring(round(age),\"duration\").\" ago\")\n| sort 0 host age | table host interface peer allowed_ips status \"last handshake\""
+      }
+    },
+    "ds_wg_rx": {
+      "type": "ds.search",
+      "name": "ds_wg_rx",
+      "options": {
+        "query": "| mstats rate_sum(wireguard_peer_receive_bytes_total) AS rx WHERE index=lnxnet_metrics span=5m BY host | xyseries _time host rx"
+      }
+    },
+    "ds_wg_tx": {
+      "type": "ds.search",
+      "name": "ds_wg_tx",
+      "options": {
+        "query": "| mstats rate_sum(wireguard_peer_transmit_bytes_total) AS tx WHERE index=lnxnet_metrics span=5m BY host | xyseries _time host tx"
+      }
+    },
+    "ds_wg_top": {
+      "type": "ds.search",
+      "name": "ds_wg_top",
+      "options": {
+        "query": "| mstats rate_sum(wireguard_peer_receive_bytes_total) AS rx rate_sum(wireguard_peer_transmit_bytes_total) AS tx WHERE index=lnxnet_metrics BY host peer\n| eval \"bytes/s\"=round(rx+tx,1) | eval peer=host.\" \".peer | sort - \"bytes/s\" | head 10 | fields peer \"bytes/s\""
+      }
+    },
+    "ds_bgp": {
+      "type": "ds.search",
+      "name": "ds_bgp",
+      "options": {
+        "query": "| mstats latest(_value) AS v WHERE index=lnxnet_metrics AND metric_name IN (bird_protocol_up,bird_protocol_prefix_import_count,bird_protocol_prefix_export_count) earliest=-15m BY host name proto metric_name\n| eval metric_name=replace(metric_name,\"bird_protocol_\",\"\") | eval session=host.\" / \".name.\" (\".proto.\")\"\n| xyseries session metric_name v\n| eval state=if(up=1,\"UP\",\"DOWN\")\n| table session state prefix_import_count prefix_export_count | rename prefix_import_count AS imported prefix_export_count AS exported"
+      }
+    },
+    "ds_routes": {
+      "type": "ds.search",
+      "name": "ds_routes",
+      "options": {
+        "query": "| mstats avg(_value) AS v WHERE index=lnxnet_metrics AND metric_name=bird_protocol_prefix_import_count AND proto=BGP span=5m BY host name | eval s=host.\" \".name | xyseries _time s v"
+      }
+    }
+  },
+  "visualizations": {
+    "v_active": {
+      "type": "splunk.singlevalue",
+      "title": "WireGuard peers active (handshake < 3 min)",
+      "dataSources": {
+        "primary": "ds_peers_active"
+      },
+      "options": {
+        "trendDisplay": "off",
+        "majorColor": "#118832"
+      }
+    },
+    "v_idle": {
+      "type": "splunk.singlevalue",
+      "title": "Peers idle (3 min to 24 h)",
+      "dataSources": {
+        "primary": "ds_peers_idle"
+      },
+      "options": {
+        "trendDisplay": "off",
+        "majorColor": "#cba700"
+      }
+    },
+    "v_dead": {
+      "type": "splunk.singlevalue",
+      "title": "Peers inactive (> 24 h)",
+      "dataSources": {
+        "primary": "ds_peers_dead"
+      },
+      "options": {
+        "trendDisplay": "off",
+        "majorColor": "#d41f1f"
+      }
+    },
+    "v_down": {
+      "type": "splunk.singlevalue",
+      "title": "BGP sessions down",
+      "dataSources": {
+        "primary": "ds_bgp_down"
+      },
+      "options": {
+        "trendDisplay": "off",
+        "majorColor": "#d41f1f"
+      }
+    },
+    "v_peers": {
+      "type": "splunk.table",
+      "title": "WireGuard peers",
+      "dataSources": {
+        "primary": "ds_peers"
+      },
+      "options": {
+        "count": 20,
+        "columnFormat": {
+          "status": {
+            "rowBackgroundColors": "> table | seriesByName(\"status\") | matchValue(peerColors)"
+          }
+        }
+      },
+      "context": {
+        "peerColors": [
+          {
+            "match": "ACTIVE",
+            "value": "#118832"
+          },
+          {
+            "match": "IDLE",
+            "value": "#cba700"
+          },
+          {
+            "match": "INACTIVE",
+            "value": "#d41f1f"
+          }
+        ]
+      }
+    },
+    "v_bgp": {
+      "type": "splunk.table",
+      "title": "BIRD protocols (dk-gate CLIENT is the passive template, shown as down)",
+      "dataSources": {
+        "primary": "ds_bgp"
+      },
+      "options": {
+        "count": 30,
+        "columnFormat": {
+          "state": {
+            "rowBackgroundColors": "> table | seriesByName(\"state\") | matchValue(upColors)"
+          }
+        }
+      },
+      "context": {
+        "upColors": [
+          {
+            "match": "UP",
+            "value": "#118832"
+          },
+          {
+            "match": "DOWN",
+            "value": "#d41f1f"
+          }
+        ]
+      }
+    },
+    "v_rx": {
+      "type": "splunk.line",
+      "title": "WireGuard receive (bytes/s)",
+      "dataSources": {
+        "primary": "ds_wg_rx"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true
+      }
+    },
+    "v_tx": {
+      "type": "splunk.line",
+      "title": "WireGuard transmit (bytes/s)",
+      "dataSources": {
+        "primary": "ds_wg_tx"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true
+      }
+    },
+    "v_top": {
+      "type": "splunk.bar",
+      "title": "Top peers by traffic (bytes/s)",
+      "dataSources": {
+        "primary": "ds_wg_top"
+      },
+      "options": {}
+    },
+    "v_routes": {
+      "type": "splunk.line",
+      "title": "BGP imported routes",
+      "dataSources": {
+        "primary": "ds_routes"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true
+      }
+    }
+  },
+  "layout": {
+    "type": "absolute",
+    "options": {
+      "width": 1440,
+      "height": 1320,
+      "display": "auto"
+    },
+    "structure": [
+      {
+        "item": "v_active",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "w": 350,
+          "h": 110
+        }
+      },
+      {
+        "item": "v_idle",
+        "type": "block",
+        "position": {
+          "x": 365,
+          "y": 0,
+          "w": 350,
+          "h": 110
+        }
+      },
+      {
+        "item": "v_dead",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 0,
+          "w": 350,
+          "h": 110
+        }
+      },
+      {
+        "item": "v_down",
+        "type": "block",
+        "position": {
+          "x": 1090,
+          "y": 0,
+          "w": 350,
+          "h": 110
+        }
+      },
+      {
+        "item": "v_peers",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 125,
+          "w": 1440,
+          "h": 300
+        }
+      },
+      {
+        "item": "v_bgp",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 440,
+          "w": 1440,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_rx",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 715,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_tx",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 715,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_top",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 990,
+          "w": 710,
+          "h": 300
+        }
+      },
+      {
+        "item": "v_routes",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 990,
+          "w": 710,
+          "h": 300
+        }
+      }
+    ],
+    "globalInputs": [
+      "input_global_trp"
+    ]
+  }
+}
+]]></definition>
+</dashboard>

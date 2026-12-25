@@ -1,0 +1,113 @@
+---
+# Metrics for WireGuard and BIRD, scraped by otel on loopback (see otel_prometheus_scrapes in host_vars).
+# bird.conf itself is not managed here (setup_bird is off); only monitoring and log rotation.
+- name: Install exporters and logrotate
+  become: true
+  ansible.builtin.apt:
+    name:
+      - prometheus-bird-exporter
+      - prometheus-node-exporter
+      - logrotate
+    state: present
+
+# bird2 runs with the ctl socket in /run/bird; the packaged unit already runs as user bird
+- name: Configure bird exporter
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-bird-exporter
+    content: |
+      # managed by ansible (roles/base setup_netmon)
+      ARGS="-bird.v2 -bird.socket=/run/bird/bird.ctl -format.new=true -web.listen-address=127.0.0.1:{{ bird_exporter_port }}"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart bird exporter
+
+# Only the textfile collector: WireGuard metrics come from wg-textfile, host metrics come from otel hostmetrics
+- name: Configure node exporter (textfile collector only)
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-node-exporter
+    content: |
+      # managed by ansible (roles/base setup_netmon)
+      ARGS="--collector.disable-defaults --collector.textfile --collector.textfile.directory=/var/lib/prometheus/node-exporter --web.listen-address=127.0.0.1:{{ node_exporter_port }}"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart node exporter
+
+- name: Install wg-textfile script
+  become: true
+  ansible.builtin.copy:
+    src: wg-textfile
+    dest: /usr/local/sbin/wg-textfile
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Install wg-textfile units
+  become: true
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - name: wg-textfile.service
+      content: |
+        # managed by ansible (roles/base setup_netmon)
+        [Unit]
+        Description=WireGuard peer metrics for node-exporter textfile collector
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/sbin/wg-textfile
+    - name: wg-textfile.timer
+      content: |
+        # managed by ansible (roles/base setup_netmon)
+        [Unit]
+        Description=Refresh WireGuard peer metrics every 30s
+        [Timer]
+        OnBootSec=30s
+        OnUnitActiveSec=30s
+        AccuracySec=1s
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.name }}"
+  notify: Reload systemd
+
+- name: Apply pending handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable exporters and wg-textfile timer
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - prometheus-bird-exporter.service
+    - prometheus-node-exporter.service
+    - wg-textfile.timer
+
+# bird logs at debug level (about 50 MB/day on ataltrp01); the same lines reach journald
+- name: Rotate bird.log
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/logrotate.d/bird-log
+    content: |
+      # managed by ansible (roles/base setup_netmon)
+      /var/log/bird.log {
+          daily
+          rotate 3
+          compress
+          delaycompress
+          missingok
+          notifempty
+          copytruncate
+      }
+    owner: root
+    group: root
+    mode: '0644'
+...

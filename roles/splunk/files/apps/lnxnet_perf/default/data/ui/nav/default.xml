@@ -2,4 +2,5 @@
   <view name="fleet_overview" default="true"/>
   <view name="host_detail"/>
   <view name="dns_blocky"/>
+  <view name="wireguard_bird"/>
 </nav>
