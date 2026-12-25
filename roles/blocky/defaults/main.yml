@@ -7,6 +7,8 @@ blocky_dns_port: 53
 # API/metrics; loopback only, open firewall 4000 and set 10.x LAN IP here if remote access is wanted
 blocky_http_bind: 127.0.0.1
 blocky_http_port: 4000
+# Prometheus metrics at http://<blocky_http_bind>:<blocky_http_port>/metrics
+blocky_prometheus: true
 blocky_upstreams:
   - https://dns.quad9.net/dns-query
   - https://one.one.one.one/dns-query

@@ -33,5 +33,8 @@ caching:
 ports:
   dns: {{ blocky_dns_port }}
   http: {{ blocky_http_bind }}:{{ blocky_http_port }}
+prometheus:
+  enable: {{ blocky_prometheus | lower }}
+  path: /metrics
 log:
   level: {{ blocky_log_level }}
