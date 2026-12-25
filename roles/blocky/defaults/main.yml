@@ -20,6 +20,9 @@ blocky_blocklists:
   - https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts
 # allowlist URLs or file paths, applied to group ads
 blocky_allowlist: []
+# names answered locally, independent of public DNS caches: name: ip
+blocky_custom_dns:
+  splunk.lnxnet.org: "{{ gateway_ip }}"
 blocky_refresh_period: 4h
 blocky_block_type: zeroIp
 blocky_cache_min_time: 5m
