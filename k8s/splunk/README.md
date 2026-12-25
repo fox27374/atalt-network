@@ -10,9 +10,8 @@ Indexes (created from `10-config.yml`):
 
 ## Prerequisites
 
-Two secret files on the machine running the deploy, mode 600, one line each:
-- `~/.config/claude-deploy/splunk-admin`: Splunk admin password
-- `~/.config/claude-deploy/splunk-hec-token`: HEC token
+- `~/.config/claude-deploy/splunk-admin` on the machine running the deploy (mode 600, one line): Splunk admin password
+- HEC token: read from the ansible vault (`vault_splunk_hec_token`) over `ssh claude-rp01`, the same variable otelcol uses. No local token file.
 
 ## Deploy
 
