@@ -37,6 +37,19 @@ Port-forward still works as a fallback:
 
 Then open http://localhost:8000.
 
+## Dashboards (app `lnxnet_perf`)
+
+Dashboard Studio app, LAN only, at https://splunk.lnxnet.org/app/lnxnet_perf:
+
+- `fleet_overview`: all hosts, CPU/memory/worst disk/load with status colours (CPU 80/95 %, memory 85/95 %, disk 80/90 %). Click a row for `host_detail`.
+- `host_detail`: time series for one host (dropdown). The host list is static in the input; add new hosts there.
+- `dns_blocky`: Blocky rates, latency, top clients and domains (metrics plus `queryLog` events in `lnxnet_logs`).
+
+Files live in `files/apps/lnxnet_perf/`. The play turns them into ConfigMap `splunk-app-lnxnet-perf`
+and mounts it read-only into the pod, so changes go through git, not the UI. A new file needs one
+entry in `splunk_app_files` (defaults/main.yml): ConfigMap keys cannot contain `/`, that list maps key to path.
+Dashboard JSON was generated and every search tested against Splunk; edit the XML directly from now on.
+
 ## Rollback
 
     ssh claude-tpr06 'kubectl -n splunk rollout undo deploy/splunk'

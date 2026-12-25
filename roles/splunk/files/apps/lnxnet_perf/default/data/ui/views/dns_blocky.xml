@@ -1,0 +1,400 @@
+<dashboard version="2" theme="dark">
+  <label>DNS (Blocky)</label>
+  <definition><![CDATA[
+{
+  "title": "DNS (Blocky)",
+  "description": "Blocky resolver statistics from metrics and query logs.",
+  "inputs": {
+    "input_global_trp": {
+      "type": "input.timerange",
+      "title": "Time range",
+      "options": {
+        "token": "global_time",
+        "defaultValue": "-24h@h,now"
+      }
+    },
+    "input_dns_host": {
+      "type": "input.dropdown",
+      "title": "Resolver",
+      "options": {
+        "items": [
+          {
+            "label": "Both",
+            "value": "ataltrp01,ataltrp02"
+          },
+          {
+            "label": "ataltrp01 (rp01)",
+            "value": "ataltrp01"
+          },
+          {
+            "label": "ataltrp02 (rp02)",
+            "value": "ataltrp02"
+          }
+        ],
+        "token": "dns_host",
+        "defaultValue": "ataltrp01,ataltrp02"
+      }
+    }
+  },
+  "defaults": {
+    "dataSources": {
+      "ds.search": {
+        "options": {
+          "queryParameters": {
+            "earliest": "$global_time.earliest$",
+            "latest": "$global_time.latest$"
+          },
+          "refresh": "1m",
+          "refreshType": "delay"
+        }
+      }
+    }
+  },
+  "dataSources": {
+    "ds_qps": {
+      "type": "ds.search",
+      "name": "ds_qps",
+      "options": {
+        "query": "| mstats rate_sum(blocky_query_total) AS qps WHERE index=lnxnet_metrics AND host IN ($dns_host$) span=5m BY host | xyseries _time host qps"
+      }
+    },
+    "ds_blocked": {
+      "type": "ds.search",
+      "name": "ds_blocked",
+      "options": {
+        "query": "| mstats rate_sum(blocky_response_total) AS r WHERE index=lnxnet_metrics AND host IN ($dns_host$) BY response_type | stats sum(r) AS tot sum(eval(if(response_type=\"BLOCKED\",r,0))) AS b | eval pct=round(100*b/tot,1) | fields pct"
+      }
+    },
+    "ds_cache": {
+      "type": "ds.search",
+      "name": "ds_cache",
+      "options": {
+        "query": "| mstats rate_sum(blocky_cache_hits_total) AS h rate_sum(blocky_cache_misses_total) AS m WHERE index=lnxnet_metrics AND host IN ($dns_host$) | eval pct=round(100*h/(h+m),1) | fields pct"
+      }
+    },
+    "ds_types_time": {
+      "type": "ds.search",
+      "name": "ds_types_time",
+      "options": {
+        "query": "| mstats rate_sum(blocky_response_total) AS r WHERE index=lnxnet_metrics AND host IN ($dns_host$) span=5m BY response_type | xyseries _time response_type r"
+      }
+    },
+    "ds_latency": {
+      "type": "ds.search",
+      "name": "ds_latency",
+      "options": {
+        "query": "| mstats rate_sum(blocky_request_duration_seconds_bucket) AS r WHERE index=lnxnet_metrics AND host IN ($dns_host$) span=15m BY le\n| eval le_s=if(le=\"+Inf\",1000000,tonumber(le)) | sort 0 _time le_s\n| eventstats max(r) AS tot BY _time\n| eval p50=if(r>=0.5*tot,le_s,null()), p95=if(r>=0.95*tot,le_s,null())\n| stats min(p50) AS \"p50 (s)\" min(p95) AS \"p95 (s)\" BY _time | where 'p95 (s)'<1000"
+      }
+    },
+    "ds_clients": {
+      "type": "ds.search",
+      "name": "ds_clients",
+      "options": {
+        "query": "| mstats rate_sum(blocky_query_total) AS qps WHERE index=lnxnet_metrics AND host IN ($dns_host$) BY client | eval \"queries/hour\"=round(qps*3600) | sort - \"queries/hour\" | head 10 | fields client \"queries/hour\""
+      }
+    },
+    "ds_qtypes": {
+      "type": "ds.search",
+      "name": "ds_qtypes",
+      "options": {
+        "query": "| mstats rate_sum(blocky_query_total) AS qps WHERE index=lnxnet_metrics AND host IN ($dns_host$) BY type | eval \"queries/hour\"=round(qps*3600) | sort - \"queries/hour\" | fields type \"queries/hour\""
+      }
+    },
+    "ds_errors": {
+      "type": "ds.search",
+      "name": "ds_errors",
+      "options": {
+        "query": "| mstats rate_sum(blocky_error_total) AS errors WHERE index=lnxnet_metrics AND host IN ($dns_host$) span=5m BY host | xyseries _time host errors"
+      }
+    },
+    "ds_lists": {
+      "type": "ds.search",
+      "name": "ds_lists",
+      "options": {
+        "query": "| mstats latest(_value) AS v WHERE index=lnxnet_metrics AND host IN ($dns_host$) AND metric_name IN (blocky_denylist_cache_entries,blocky_failed_downloads_total) earliest=-15m BY host metric_name | eval metric_name=replace(metric_name,\"blocky_\",\"\") | xyseries host metric_name v"
+      }
+    },
+    "ds_upstream": {
+      "type": "ds.search",
+      "name": "ds_upstream",
+      "options": {
+        "query": "search index=lnxnet_logs CONTAINER_NAME=blocky host IN ($dns_host$) queryLog | spath MESSAGE | rex field=MESSAGE \"response_reason=RESOLVED \\((?<upstream>[^)]+)\\)\" | where isnotnull(upstream) | stats count BY upstream"
+      }
+    },
+    "ds_top_blocked": {
+      "type": "ds.search",
+      "name": "ds_top_blocked",
+      "options": {
+        "query": "search index=lnxnet_logs CONTAINER_NAME=blocky host IN ($dns_host$) queryLog | spath MESSAGE | rex field=MESSAGE \"question_name=(?<domain>\\S+?)\\.? .*response_type=BLOCKED\" | where isnotnull(domain) | top limit=15 domain"
+      }
+    },
+    "ds_top_domains": {
+      "type": "ds.search",
+      "name": "ds_top_domains",
+      "options": {
+        "query": "search index=lnxnet_logs CONTAINER_NAME=blocky host IN ($dns_host$) queryLog | spath MESSAGE | rex field=MESSAGE \"question_name=(?<domain>\\S+?)\\.? \" | where isnotnull(domain) | top limit=15 domain"
+      }
+    }
+  },
+  "visualizations": {
+    "v_blocked": {
+      "type": "splunk.singlevalue",
+      "title": "Blocked %",
+      "dataSources": {
+        "primary": "ds_blocked"
+      },
+      "options": {
+        "unit": "%",
+        "trendDisplay": "off"
+      }
+    },
+    "v_cache": {
+      "type": "splunk.singlevalue",
+      "title": "Cache hit rate %",
+      "dataSources": {
+        "primary": "ds_cache"
+      },
+      "options": {
+        "unit": "%",
+        "trendDisplay": "off"
+      }
+    },
+    "v_lists": {
+      "type": "splunk.table",
+      "title": "Blocklists per host",
+      "dataSources": {
+        "primary": "ds_lists"
+      },
+      "options": {}
+    },
+    "v_qps": {
+      "type": "splunk.line",
+      "title": "Queries per second",
+      "dataSources": {
+        "primary": "ds_qps"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true
+      }
+    },
+    "v_types_time": {
+      "type": "splunk.area",
+      "title": "Responses per second by type",
+      "dataSources": {
+        "primary": "ds_types_time"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true,
+        "stackMode": "stacked"
+      }
+    },
+    "v_latency": {
+      "type": "splunk.line",
+      "title": "Latency p50 / p95 (histogram bucket upper bound, seconds)",
+      "dataSources": {
+        "primary": "ds_latency"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true
+      }
+    },
+    "v_clients": {
+      "type": "splunk.bar",
+      "title": "Top clients (queries/hour)",
+      "dataSources": {
+        "primary": "ds_clients"
+      },
+      "options": {}
+    },
+    "v_qtypes": {
+      "type": "splunk.pie",
+      "title": "Query types",
+      "dataSources": {
+        "primary": "ds_qtypes"
+      },
+      "options": {}
+    },
+    "v_errors": {
+      "type": "splunk.line",
+      "title": "Errors per second",
+      "dataSources": {
+        "primary": "ds_errors"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true
+      }
+    },
+    "v_upstream": {
+      "type": "splunk.pie",
+      "title": "Upstream split (resolved queries)",
+      "dataSources": {
+        "primary": "ds_upstream"
+      },
+      "options": {}
+    },
+    "v_top_blocked": {
+      "type": "splunk.table",
+      "title": "Top blocked domains",
+      "dataSources": {
+        "primary": "ds_top_blocked"
+      },
+      "options": {
+        "count": 15
+      }
+    },
+    "v_top_domains": {
+      "type": "splunk.table",
+      "title": "Top queried domains",
+      "dataSources": {
+        "primary": "ds_top_domains"
+      },
+      "options": {
+        "count": 15
+      }
+    }
+  },
+  "layout": {
+    "type": "absolute",
+    "options": {
+      "width": 1440,
+      "height": 1360,
+      "display": "auto"
+    },
+    "structure": [
+      {
+        "item": "v_blocked",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "w": 350,
+          "h": 120
+        }
+      },
+      {
+        "item": "v_cache",
+        "type": "block",
+        "position": {
+          "x": 365,
+          "y": 0,
+          "w": 350,
+          "h": 120
+        }
+      },
+      {
+        "item": "v_lists",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 0,
+          "w": 710,
+          "h": 120
+        }
+      },
+      {
+        "item": "v_qps",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 135,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_types_time",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 135,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_latency",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 410,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_errors",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 410,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_clients",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 685,
+          "w": 710,
+          "h": 300
+        }
+      },
+      {
+        "item": "v_qtypes",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 685,
+          "w": 350,
+          "h": 300
+        }
+      },
+      {
+        "item": "v_upstream",
+        "type": "block",
+        "position": {
+          "x": 1090,
+          "y": 685,
+          "w": 350,
+          "h": 300
+        }
+      },
+      {
+        "item": "v_top_blocked",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 1000,
+          "w": 710,
+          "h": 340
+        }
+      },
+      {
+        "item": "v_top_domains",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 1000,
+          "w": 710,
+          "h": 340
+        }
+      }
+    ],
+    "globalInputs": [
+      "input_global_trp",
+      "input_dns_host"
+    ]
+  }
+}
+]]></definition>
+</dashboard>

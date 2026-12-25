@@ -81,6 +81,9 @@ spec:
               readOnly: true
             - name: var
               mountPath: /opt/splunk/var
+            - name: app-lnxnet-perf
+              mountPath: /opt/splunk/etc/apps/lnxnet_perf
+              readOnly: true
       volumes:
         - name: defaults
           configMap:
@@ -88,6 +91,14 @@ spec:
         - name: var
           persistentVolumeClaim:
             claimName: splunk-var
+        - name: app-lnxnet-perf
+          configMap:
+            name: splunk-app-lnxnet-perf
+            items:
+{% for f in splunk_app_files %}
+              - key: {{ f.key }}
+                path: {{ f.path }}
+{% endfor %}
 ---
 # UI reached via gateway (https://splunk.lnxnet.org); port-forward still works as fallback.
 apiVersion: v1
