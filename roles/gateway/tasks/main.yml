@@ -6,6 +6,45 @@
   register: gateway_namespace_result
   changed_when: gateway_namespace_result.stdout_lines | select('search', 'configured|created') | list | length > 0
 
+# Manifests built on stdin so the token never reaches a command line or the log
+- name: Assert Hetzner DNS token is defined
+  ansible.builtin.assert:
+    that: hetzner_dns_token is defined
+    fail_msg: vault_hetzner_dns_token must be set in group_vars/all/vault.yml (ansible-vault edit group_vars/all/vault.yml)
+
+- name: Create or update cert-manager Hetzner token secret
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, -]
+    stdin: |
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: hetzner-secret
+        namespace: cert-manager
+      type: Opaque
+      data:
+        api-token: "{{ hetzner_dns_token | b64encode }}"
+  no_log: true
+  register: gateway_certmanager_secret
+  changed_when: gateway_certmanager_secret.stdout_lines | select('search', 'configured|created') | list | length > 0
+
+- name: Create or update external-dns Hetzner token secret
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, -]
+    stdin: |
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: hetzner
+        namespace: external-dns
+      type: Opaque
+      data:
+        token: "{{ hetzner_dns_token | b64encode }}"
+  no_log: true
+  register: gateway_externaldns_secret
+  changed_when: gateway_externaldns_secret.stdout_lines | select('search', 'configured|created') | list | length > 0
+  notify: Restart external-dns
+
 - name: Apply Gateway manifests
   ansible.builtin.command:
     argv: [kubectl, apply, -f, -]
@@ -17,6 +56,9 @@
     - 40-l2policy.yml.j2
   register: gateway_manifests
   changed_when: gateway_manifests.stdout_lines | select('search', 'configured|created') | list | length > 0
+
+- name: Apply pending handlers
+  ansible.builtin.meta: flush_handlers
 
 - name: Wait for Certificate Ready
   ansible.builtin.command:

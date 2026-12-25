@@ -8,6 +8,7 @@ Run: `~/venv-ansible/bin/ansible-playbook gateway.yml`
 
 - Namespace `gateway`
 - Certificate `lan-wildcard-tls` (cert-manager, Let's Encrypt via Hetzner DNS-01)
+- Secrets `cert-manager/hetzner-secret` and `external-dns/hetzner` from `vault_hetzner_dns_token`; external-dns restarts when the token changes.
 - Gateway `lan-gateway` (Cilium GatewayClass)
   - HTTPS listener on port 443, hostname `*.lnxnet.org`, TLS termination
   - HTTP listener on port 80, redirects to HTTPS

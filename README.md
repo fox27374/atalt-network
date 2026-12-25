@@ -25,6 +25,7 @@ It must contain:
 
     vault_splunk_hec_token: <token>
     vault_splunk_admin_password: <password>
+    vault_hetzner_dns_token: <token>   # Hetzner DNS API token, applied by gateway.yml
 
 ## Run
 
