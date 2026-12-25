@@ -27,3 +27,11 @@ data:
                 thawedPath: $SPLUNK_DB/lnxnet_metrics/thaweddb
                 frozenTimePeriodInSecs: 2592000
                 maxTotalDataSizeMB: 8000
+        # Behind the gateway TLS ends at Envoy: honour X-Forwarded-Proto/Host in redirects
+        - key: web
+          value:
+            directory: /opt/splunk/etc/apps/lnxnet/local
+            content:
+              settings:
+                tools.proxy.on: true
+                tools.proxy.base: https://splunk.lnxnet.org

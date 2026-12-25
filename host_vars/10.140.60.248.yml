@@ -13,6 +13,12 @@ firewall_host_rules:
   - port: 8088
     proto: tcp
     comment: splunk hec
+  - port: 80
+    proto: tcp
+    comment: gateway http redirect
+  - port: 443
+    proto: tcp
+    comment: gateway https
 firewall_trusted_interfaces:
   - cilium_host
   - cilium_net

@@ -41,6 +41,7 @@
   loop:
     - 10-config.yml
     - 20-splunk.yml
+    - 30-route.yml
   register: splunk_manifests
   changed_when: splunk_manifests.stdout_lines | select('search', 'configured|created') | list | length > 0
 

@@ -1,0 +1,7 @@
+---
+# The webhook reads HETZNER_TOKEN from the secret only at start
+- name: Restart external-dns
+  ansible.builtin.command:
+    argv: [kubectl, -n, external-dns, rollout, restart, deploy/external-dns]
+  changed_when: true
+...

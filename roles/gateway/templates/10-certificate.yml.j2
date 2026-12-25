@@ -1,0 +1,16 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: lan-wildcard-tls
+  namespace: {{ gateway_namespace }}
+spec:
+  secretName: lan-wildcard-tls
+  duration: 2160h  # 90 days
+  renewBefore: 720h  # 30 days
+  commonName: "*.{{ gateway_domain }}"
+  dnsNames:
+    - "*.{{ gateway_domain }}"
+  issuerRef:
+    name: letsencrypt
+    kind: ClusterIssuer

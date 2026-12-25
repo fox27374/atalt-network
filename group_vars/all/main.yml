@@ -42,4 +42,6 @@ splunk_hec_insecure_skip_verify: true
 wireguard: true
 
 wireguard_role: client
+# Hetzner DNS API token for cert-manager (DNS-01) and external-dns, applied by roles/gateway
+hetzner_dns_token: "{{ vault_hetzner_dns_token }}"
 ...
