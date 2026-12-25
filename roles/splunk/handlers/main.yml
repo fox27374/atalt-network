@@ -1,0 +1,7 @@
+---
+# Splunk reads SPLUNK_HEC_TOKEN and SPLUNK_PASSWORD only at start
+- name: Restart splunk
+  ansible.builtin.command:
+    argv: [kubectl, -n, "{{ splunk_namespace }}", rollout, restart, deploy/splunk]
+  changed_when: true
+...

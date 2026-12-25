@@ -1,0 +1,4 @@
+---
+splunk_namespace: splunk
+splunk_secret_name: splunk-secrets
+...
