@@ -4,6 +4,9 @@ kind: HTTPRoute
 metadata:
   name: splunk
   namespace: splunk
+  annotations:
+    # external-dns default TTL is 86400; keep it short so route changes propagate
+    external-dns.alpha.kubernetes.io/ttl: "300"
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

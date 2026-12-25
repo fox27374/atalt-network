@@ -43,5 +43,7 @@ wireguard: true
 
 wireguard_role: client
 # Hetzner DNS API token for cert-manager (DNS-01) and external-dns, applied by roles/gateway
+# Gateway VIP (roles/gateway); Blocky answers LAN gateway names with it directly
+gateway_ip: 10.140.60.100
 hetzner_dns_token: "{{ vault_hetzner_dns_token }}"
 ...

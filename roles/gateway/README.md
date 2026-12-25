@@ -25,6 +25,8 @@ kind: HTTPRoute
 metadata:
   name: <service-name>
   namespace: <service-namespace>
+  annotations:
+    external-dns.alpha.kubernetes.io/ttl: "300"   # default is 86400
 spec:
   parentRefs:
     - name: lan-gateway
@@ -39,6 +41,8 @@ spec:
 ```
 
 The gateway hostname in the HTTPRoute determines the DNS name external-dns will create (via the same LB IP).
+
+LAN clients resolve through Blocky, which caches upstream answers for hours. Add the new name to `blocky_custom_dns` (roles/blocky/defaults/main.yml) and run `blocky.yml` so it answers `gateway_ip` directly.
 
 ## Notes
 

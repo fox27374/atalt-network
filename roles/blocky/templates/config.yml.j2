@@ -27,6 +27,13 @@ blocking:
       - ads
   blockType: {{ blocky_block_type }}
   refreshPeriod: {{ blocky_refresh_period }}
+{% if blocky_custom_dns %}
+customDNS:
+  mapping:
+{% for name, ip in blocky_custom_dns.items() %}
+    {{ name }}: {{ ip }}
+{% endfor %}
+{% endif %}
 caching:
   minTime: {{ blocky_cache_min_time }}
   maxTime: {{ blocky_cache_max_time }}
