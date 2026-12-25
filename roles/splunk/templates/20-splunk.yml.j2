@@ -28,13 +28,27 @@ spec:
     metadata:
       labels:
         app: splunk
+      annotations:
+        # app content change rolls the pod: the init container copies the app only at start
+        checksum/app-lnxnet-perf: "{{ lookup('ansible.builtin.template', 'configmap-app.yml.j2') | hash('sha1') }}"
     spec:
       # Lets the splunk user (uid 41812 in the image) write the PVC.
       securityContext:
         fsGroup: 41812
+      initContainers:
+        - name: install-app-lnxnet-perf
+          image: {{ splunk_image }}
+          imagePullPolicy: IfNotPresent
+          command: [sh, -c, "cd /src && cp -rL default metadata /dst/"]
+          volumeMounts:
+            - name: app-lnxnet-perf-src
+              mountPath: /src
+              readOnly: true
+            - name: app-lnxnet-perf
+              mountPath: /dst
       containers:
         - name: splunk
-          image: splunk/splunk:9.4.18
+          image: {{ splunk_image }}
           imagePullPolicy: IfNotPresent
           env:
             - name: SPLUNK_START_ARGS
@@ -81,6 +95,8 @@ spec:
               readOnly: true
             - name: var
               mountPath: /opt/splunk/var
+            - name: app-lnxnet-perf
+              mountPath: /opt/splunk/etc/apps/lnxnet_perf
       volumes:
         - name: defaults
           configMap:
@@ -88,6 +104,17 @@ spec:
         - name: var
           persistentVolumeClaim:
             claimName: splunk-var
+        - name: app-lnxnet-perf-src
+          configMap:
+            name: splunk-app-lnxnet-perf
+            items:
+{% for f in splunk_app_files %}
+              - key: {{ f.key }}
+                path: {{ f.path }}
+{% endfor %}
+        # The image chowns /opt/splunk on start, which fails on a read-only mount: copy into a writable volume
+        - name: app-lnxnet-perf
+          emptyDir: {}
 ---
 # UI reached via gateway (https://splunk.lnxnet.org); port-forward still works as fallback.
 apiVersion: v1

@@ -1,0 +1,12 @@
+---
+# Built from roles/splunk/files/apps/lnxnet_perf; key -> path mapping comes from splunk_app_files
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: splunk-app-lnxnet-perf
+  namespace: {{ splunk_namespace }}
+data:
+{% for f in splunk_app_files %}
+  {{ f.key }}: |
+{{ lookup('ansible.builtin.file', 'apps/lnxnet_perf/' ~ f.path) | indent(4, true) }}
+{% endfor %}

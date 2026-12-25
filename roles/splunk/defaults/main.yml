@@ -1,4 +1,15 @@
 ---
 splunk_namespace: splunk
+# Upgrades are one way: Splunk migrates the data in /opt/splunk/var and 9.x cannot read it back
+splunk_image: splunk/splunk:10.9.0.3
 splunk_secret_name: splunk-secrets
+# App lnxnet_perf (roles/splunk/files/apps/lnxnet_perf): ConfigMap key -> path inside the app dir.
+# ConfigMap keys cannot hold "/", so this list is the one place that maps them.
+splunk_app_files:
+  - {key: app.conf, path: default/app.conf}
+  - {key: nav.xml, path: default/data/ui/nav/default.xml}
+  - {key: fleet_overview.xml, path: default/data/ui/views/fleet_overview.xml}
+  - {key: host_detail.xml, path: default/data/ui/views/host_detail.xml}
+  - {key: dns_blocky.xml, path: default/data/ui/views/dns_blocky.xml}
+  - {key: default.meta, path: metadata/default.meta}
 ...

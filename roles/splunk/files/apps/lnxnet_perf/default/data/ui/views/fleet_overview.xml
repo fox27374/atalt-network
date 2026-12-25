@@ -1,0 +1,161 @@
+<dashboard version="2" theme="dark">
+  <label>Fleet overview</label>
+  <definition><![CDATA[
+{
+  "title": "Fleet overview",
+  "description": "Current CPU, memory, disk and load for every host. Click a row for host detail.",
+  "inputs": {
+    "input_global_trp": {
+      "type": "input.timerange",
+      "title": "Time range",
+      "options": {
+        "token": "global_time",
+        "defaultValue": "-24h@h,now"
+      }
+    }
+  },
+  "defaults": {
+    "dataSources": {
+      "ds.search": {
+        "options": {
+          "queryParameters": {
+            "earliest": "$global_time.earliest$",
+            "latest": "$global_time.latest$"
+          },
+          "refresh": "1m",
+          "refreshType": "delay"
+        }
+      }
+    }
+  },
+  "dataSources": {
+    "ds_fleet": {
+      "type": "ds.search",
+      "name": "Fleet",
+      "options": {
+        "query": "| mstats rate_sum(system.cpu.time) AS r WHERE index=lnxnet_metrics earliest=-15m span=5m BY host state\n| stats sum(r) AS total sum(eval(if(state=\"idle\",r,0))) AS idle BY host _time\n| eval cpu=round(100*(total-idle)/total,1)\n| sort 0 host -_time | dedup host | fields host cpu\n| join type=outer host [| mstats latest(_value) AS v WHERE index=lnxnet_metrics AND metric_name=system.memory.usage earliest=-15m BY host state | stats sum(v) AS t sum(eval(if(state=\"used\",v,0))) AS u BY host | eval mem=round(100*u/t,1) | fields host mem]\n| join type=outer host [| mstats latest(_value) AS v WHERE index=lnxnet_metrics AND metric_name=system.filesystem.usage earliest=-15m BY host mountpoint type state | search NOT type IN (tmpfs,devtmpfs,overlay,squashfs,efivarfs,ramfs) | stats sum(eval(if(state=\"used\",v,0))) AS u sum(eval(if(state=\"free\",v,0))) AS f BY host mountpoint | eval p=round(100*u/(u+f),1) | stats max(p) AS disk BY host]\n| join type=outer host [| mstats latest(_value) AS v WHERE index=lnxnet_metrics AND metric_name=system.cpu.load_average.1m earliest=-15m BY host | rename v AS load_1m | fields host load_1m]\n| eval status=case(cpu>=95 OR mem>=95 OR disk>=90,\"CRIT\", cpu>=80 OR mem>=85 OR disk>=80,\"WARN\", true(),\"OK\")\n| table host cpu mem disk load_1m status\n| rename cpu AS \"CPU %\", mem AS \"Memory %\", disk AS \"Worst disk %\", load_1m AS \"Load 1m\", status AS Status"
+      }
+    }
+  },
+  "visualizations": {
+    "fleet_table": {
+      "type": "splunk.table",
+      "title": "Fleet status (latest 15 min)",
+      "dataSources": {
+        "primary": "ds_fleet"
+      },
+      "options": {
+        "count": 20,
+        "columnFormat": {
+          "Status": {
+            "rowBackgroundColors": "> table | seriesByName(\"Status\") | matchValue(statusColors)"
+          },
+          "CPU %": {
+            "rowBackgroundColors": "> table | seriesByName(\"CPU %\") | rangeValue(cpuColors)"
+          },
+          "Memory %": {
+            "rowBackgroundColors": "> table | seriesByName(\"Memory %\") | rangeValue(memColors)"
+          },
+          "Worst disk %": {
+            "rowBackgroundColors": "> table | seriesByName(\"Worst disk %\") | rangeValue(diskColors)"
+          }
+        }
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.customUrl",
+          "options": {
+            "url": "/app/lnxnet_perf/host_detail?form.host=$row.host.value$",
+            "newTab": false
+          }
+        }
+      ],
+      "context": {
+        "statusColors": [
+          {
+            "match": "OK",
+            "value": "#118832"
+          },
+          {
+            "match": "WARN",
+            "value": "#cba700"
+          },
+          {
+            "match": "CRIT",
+            "value": "#d41f1f"
+          }
+        ],
+        "cpuColors": [
+          {
+            "to": 80,
+            "value": "#118832"
+          },
+          {
+            "from": 80,
+            "to": 95,
+            "value": "#cba700"
+          },
+          {
+            "from": 95,
+            "value": "#d41f1f"
+          }
+        ],
+        "memColors": [
+          {
+            "to": 85,
+            "value": "#118832"
+          },
+          {
+            "from": 85,
+            "to": 95,
+            "value": "#cba700"
+          },
+          {
+            "from": 95,
+            "value": "#d41f1f"
+          }
+        ],
+        "diskColors": [
+          {
+            "to": 80,
+            "value": "#118832"
+          },
+          {
+            "from": 80,
+            "to": 90,
+            "value": "#cba700"
+          },
+          {
+            "from": 90,
+            "value": "#d41f1f"
+          }
+        ]
+      }
+    }
+  },
+  "layout": {
+    "type": "absolute",
+    "options": {
+      "width": 1440,
+      "height": 400,
+      "display": "auto"
+    },
+    "structure": [
+      {
+        "item": "fleet_table",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "w": 1440,
+          "h": 330
+        }
+      }
+    ],
+    "globalInputs": [
+      "input_global_trp"
+    ]
+  }
+}
+]]></definition>
+</dashboard>

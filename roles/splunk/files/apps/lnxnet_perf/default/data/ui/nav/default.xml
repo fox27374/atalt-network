@@ -1,0 +1,5 @@
+<nav>
+  <view name="fleet_overview" default="true"/>
+  <view name="host_detail"/>
+  <view name="dns_blocky"/>
+</nav>

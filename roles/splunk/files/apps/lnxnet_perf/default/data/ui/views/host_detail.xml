@@ -1,0 +1,546 @@
+<dashboard version="2" theme="dark">
+  <label>Host detail</label>
+  <definition><![CDATA[
+{
+  "title": "Host detail",
+  "description": "Performance time series for one host.",
+  "inputs": {
+    "input_global_trp": {
+      "type": "input.timerange",
+      "title": "Time range",
+      "options": {
+        "token": "global_time",
+        "defaultValue": "-24h@h,now"
+      }
+    },
+    "input_host": {
+      "type": "input.dropdown",
+      "title": "Host",
+      "options": {
+        "items": [
+          {
+            "label": "ataltpr05",
+            "value": "ataltpr05"
+          },
+          {
+            "label": "ataltpr06",
+            "value": "ataltpr06"
+          },
+          {
+            "label": "ataltrp01",
+            "value": "ataltrp01"
+          },
+          {
+            "label": "ataltrp02",
+            "value": "ataltrp02"
+          },
+          {
+            "label": "atwatrp02",
+            "value": "atwatrp02"
+          },
+          {
+            "label": "dk-gate",
+            "value": "dk-gate"
+          }
+        ],
+        "token": "host",
+        "defaultValue": "ataltpr06"
+      }
+    }
+  },
+  "defaults": {
+    "dataSources": {
+      "ds.search": {
+        "options": {
+          "queryParameters": {
+            "earliest": "$global_time.earliest$",
+            "latest": "$global_time.latest$"
+          },
+          "refresh": "1m",
+          "refreshType": "delay"
+        }
+      }
+    }
+  },
+  "dataSources": {
+    "ds_cpu": {
+      "type": "ds.search",
+      "name": "CPU",
+      "options": {
+        "query": "| mstats rate_sum(system.cpu.time) AS r WHERE index=lnxnet_metrics AND host=\"$host$\" span=5m BY state\n| stats sum(r) AS total sum(eval(if(state=\"idle\",r,0))) AS idle BY _time\n| eval \"CPU %\"=round(100*(total-idle)/total,1) | fields _time \"CPU %\""
+      }
+    },
+    "ds_load": {
+      "type": "ds.search",
+      "name": "Load",
+      "options": {
+        "query": "| mstats avg(_value) AS v WHERE index=lnxnet_metrics AND host=\"$host$\" AND metric_name IN (system.cpu.load_average.1m,system.cpu.load_average.5m,system.cpu.load_average.15m) span=5m BY metric_name\n| eval metric_name=replace(metric_name,\"system.cpu.load_average.\",\"load \")\n| xyseries _time metric_name v"
+      }
+    },
+    "ds_mem": {
+      "type": "ds.search",
+      "name": "Memory",
+      "options": {
+        "query": "| mstats avg(_value) AS v WHERE index=lnxnet_metrics AND host=\"$host$\" AND metric_name=system.memory.usage span=5m BY state\n| eventstats sum(v) AS t BY _time | where state=\"used\" | eval \"Memory used %\"=round(100*v/t,1) | fields _time \"Memory used %\""
+      }
+    },
+    "ds_swap": {
+      "type": "ds.search",
+      "name": "Swap",
+      "options": {
+        "query": "| mstats avg(_value) AS v WHERE index=lnxnet_metrics AND host=\"$host$\" AND metric_name=system.paging.usage span=5m BY state device\n| stats sum(eval(if(state=\"used\",v,0))) AS u sum(eval(if(state=\"free\",v,0))) AS f BY _time\n| eval \"Swap used %\"=if(u+f>0,round(100*u/(u+f),1),0) | fields _time \"Swap used %\""
+      }
+    },
+    "ds_page": {
+      "type": "ds.search",
+      "name": "Paging",
+      "options": {
+        "query": "| mstats rate_sum(system.paging.operations) AS r WHERE index=lnxnet_metrics AND host=\"$host$\" span=5m BY direction type\n| eval s=direction.\" (\".type.\")\" | xyseries _time s r"
+      }
+    },
+    "ds_fs": {
+      "type": "ds.search",
+      "name": "Filesystem",
+      "options": {
+        "query": "| mstats avg(_value) AS v WHERE index=lnxnet_metrics AND host=\"$host$\" AND metric_name=system.filesystem.usage span=5m BY mountpoint type state\n| search NOT type IN (tmpfs,devtmpfs,overlay,squashfs,efivarfs,ramfs)\n| stats sum(eval(if(state=\"used\",v,0))) AS u sum(eval(if(state=\"free\",v,0))) AS f BY _time mountpoint\n| eval p=round(100*u/(u+f),1) | xyseries _time mountpoint p"
+      }
+    },
+    "ds_dio": {
+      "type": "ds.search",
+      "name": "Disk IO",
+      "options": {
+        "query": "| mstats rate_sum(system.disk.io) AS r WHERE index=lnxnet_metrics AND host=\"$host$\" span=5m BY direction | xyseries _time direction r"
+      }
+    },
+    "ds_dbusy": {
+      "type": "ds.search",
+      "name": "Disk busy",
+      "options": {
+        "query": "| mstats rate_sum(system.disk.io_time) AS r WHERE index=lnxnet_metrics AND host=\"$host$\" span=5m BY device\n| eval r=round(r*100,1) | xyseries _time device r"
+      }
+    },
+    "ds_net": {
+      "type": "ds.search",
+      "name": "Network",
+      "options": {
+        "query": "| mstats rate_sum(system.network.io) AS r WHERE index=lnxnet_metrics AND host=\"$host$\" AND NOT device=lo span=5m BY direction | xyseries _time direction r"
+      }
+    },
+    "ds_neterr": {
+      "type": "ds.search",
+      "name": "Net errors",
+      "options": {
+        "query": "| mstats rate_sum(system.network.errors) AS errors rate_sum(system.network.dropped) AS dropped WHERE index=lnxnet_metrics AND host=\"$host$\" AND NOT device=lo span=5m"
+      }
+    },
+    "ds_conn": {
+      "type": "ds.search",
+      "name": "Connections",
+      "options": {
+        "query": "| mstats avg(_value) AS v WHERE index=lnxnet_metrics AND host=\"$host$\" AND metric_name=system.network.connections AND state IN (ESTABLISHED,TIME_WAIT,LISTEN) span=5m BY state | xyseries _time state v"
+      }
+    },
+    "ds_cpu_now": {
+      "type": "ds.search",
+      "name": "CPU now",
+      "options": {
+        "query": "| mstats rate_sum(system.cpu.time) AS r WHERE index=lnxnet_metrics AND host=\"$host$\" earliest=-15m span=5m BY state\n| stats sum(r) AS total sum(eval(if(state=\"idle\",r,0))) AS idle BY _time | sort 0 -_time | head 1 | eval cpu=round(100*(total-idle)/total,1) | fields cpu"
+      }
+    },
+    "ds_mem_now": {
+      "type": "ds.search",
+      "name": "Mem now",
+      "options": {
+        "query": "| mstats latest(_value) AS v WHERE index=lnxnet_metrics AND host=\"$host$\" AND metric_name=system.memory.usage earliest=-15m BY state\n| stats sum(v) AS t sum(eval(if(state=\"used\",v,0))) AS u | eval mem=round(100*u/t,1) | fields mem"
+      }
+    },
+    "ds_disk_now": {
+      "type": "ds.search",
+      "name": "Disk now",
+      "options": {
+        "query": "| mstats latest(_value) AS v WHERE index=lnxnet_metrics AND host=\"$host$\" AND metric_name=system.filesystem.usage earliest=-15m BY mountpoint type state\n| search NOT type IN (tmpfs,devtmpfs,overlay,squashfs,efivarfs,ramfs)\n| stats sum(eval(if(state=\"used\",v,0))) AS u sum(eval(if(state=\"free\",v,0))) AS f BY mountpoint\n| eval p=round(100*u/(u+f),1) | stats max(p) AS disk"
+      }
+    }
+  },
+  "visualizations": {
+    "v_cpu_now": {
+      "type": "splunk.singlevalue",
+      "title": "CPU now",
+      "dataSources": {
+        "primary": "ds_cpu_now"
+      },
+      "options": {
+        "unit": "%",
+        "majorColor": "> majorValue | rangeValue(thr)",
+        "trendDisplay": "off"
+      },
+      "context": {
+        "thr": [
+          {
+            "to": 80,
+            "value": "#118832"
+          },
+          {
+            "from": 80,
+            "to": 95,
+            "value": "#cba700"
+          },
+          {
+            "from": 95,
+            "value": "#d41f1f"
+          }
+        ]
+      }
+    },
+    "v_mem_now": {
+      "type": "splunk.singlevalue",
+      "title": "Memory now",
+      "dataSources": {
+        "primary": "ds_mem_now"
+      },
+      "options": {
+        "unit": "%",
+        "majorColor": "> majorValue | rangeValue(thr)",
+        "trendDisplay": "off"
+      },
+      "context": {
+        "thr": [
+          {
+            "to": 85,
+            "value": "#118832"
+          },
+          {
+            "from": 85,
+            "to": 95,
+            "value": "#cba700"
+          },
+          {
+            "from": 95,
+            "value": "#d41f1f"
+          }
+        ]
+      }
+    },
+    "v_disk_now": {
+      "type": "splunk.singlevalue",
+      "title": "Worst disk now",
+      "dataSources": {
+        "primary": "ds_disk_now"
+      },
+      "options": {
+        "unit": "%",
+        "majorColor": "> majorValue | rangeValue(thr)",
+        "trendDisplay": "off"
+      },
+      "context": {
+        "thr": [
+          {
+            "to": 80,
+            "value": "#118832"
+          },
+          {
+            "from": 80,
+            "to": 90,
+            "value": "#cba700"
+          },
+          {
+            "from": 90,
+            "value": "#d41f1f"
+          }
+        ]
+      }
+    },
+    "v_cpu": {
+      "type": "splunk.line",
+      "title": "CPU %",
+      "dataSources": {
+        "primary": "ds_cpu"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true,
+        "yAxisMax": 100
+      }
+    },
+    "v_load": {
+      "type": "splunk.line",
+      "title": "Load average",
+      "dataSources": {
+        "primary": "ds_load"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true
+      }
+    },
+    "v_mem": {
+      "type": "splunk.line",
+      "title": "Memory used %",
+      "dataSources": {
+        "primary": "ds_mem"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true,
+        "yAxisMax": 100
+      }
+    },
+    "v_swap": {
+      "type": "splunk.line",
+      "title": "Swap used %",
+      "dataSources": {
+        "primary": "ds_swap"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true,
+        "yAxisMax": 100
+      }
+    },
+    "v_page": {
+      "type": "splunk.line",
+      "title": "Paging operations / s",
+      "dataSources": {
+        "primary": "ds_page"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true
+      }
+    },
+    "v_fs": {
+      "type": "splunk.line",
+      "title": "Filesystem used % per mount point",
+      "dataSources": {
+        "primary": "ds_fs"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true,
+        "yAxisMax": 100
+      }
+    },
+    "v_dio": {
+      "type": "splunk.line",
+      "title": "Disk throughput (bytes/s)",
+      "dataSources": {
+        "primary": "ds_dio"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true
+      }
+    },
+    "v_dbusy": {
+      "type": "splunk.line",
+      "title": "Disk busy %",
+      "dataSources": {
+        "primary": "ds_dbusy"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true
+      }
+    },
+    "v_net": {
+      "type": "splunk.line",
+      "title": "Network throughput (bytes/s, excl. lo)",
+      "dataSources": {
+        "primary": "ds_net"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true
+      }
+    },
+    "v_neterr": {
+      "type": "splunk.line",
+      "title": "Network errors and drops / s",
+      "dataSources": {
+        "primary": "ds_neterr"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true
+      }
+    },
+    "v_conn": {
+      "type": "splunk.line",
+      "title": "TCP connections",
+      "dataSources": {
+        "primary": "ds_conn"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true
+      }
+    }
+  },
+  "layout": {
+    "type": "absolute",
+    "options": {
+      "width": 1440,
+      "height": 1795,
+      "display": "auto"
+    },
+    "structure": [
+      {
+        "item": "v_cpu_now",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "w": 470,
+          "h": 110
+        }
+      },
+      {
+        "item": "v_mem_now",
+        "type": "block",
+        "position": {
+          "x": 485,
+          "y": 0,
+          "w": 470,
+          "h": 110
+        }
+      },
+      {
+        "item": "v_disk_now",
+        "type": "block",
+        "position": {
+          "x": 970,
+          "y": 0,
+          "w": 470,
+          "h": 110
+        }
+      },
+      {
+        "item": "v_cpu",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 125,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_load",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 125,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_mem",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 400,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_swap",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 400,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_page",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 675,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_fs",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 675,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_dio",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 950,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_dbusy",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 950,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_net",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 1225,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_neterr",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 1225,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_conn",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 1500,
+          "w": 1440,
+          "h": 260
+        }
+      }
+    ],
+    "globalInputs": [
+      "input_global_trp",
+      "input_host"
+    ]
+  }
+}
+]]></definition>
+</dashboard>

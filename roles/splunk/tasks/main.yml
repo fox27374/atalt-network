@@ -34,14 +34,21 @@
   changed_when: splunk_secret_result.stdout_lines | select('search', 'configured|created') | list | length > 0
   notify: Restart splunk
 
+- name: Apply Splunk app ConfigMap
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, -]
+    stdin: "{{ lookup('ansible.builtin.template', 'configmap-app.yml.j2') }}"
+  register: splunk_app_result
+  changed_when: splunk_app_result.stdout_lines | select('search', 'configured|created') | list | length > 0
+
 - name: Apply Splunk config and workload manifests
   ansible.builtin.command:
     argv: [kubectl, apply, -f, -]
-    stdin: "{{ lookup('ansible.builtin.file', item) }}"
+    stdin: "{{ lookup(item.lookup, item.name) }}"
   loop:
-    - 10-config.yml
-    - 20-splunk.yml
-    - 30-route.yml
+    - {lookup: ansible.builtin.file, name: 10-config.yml}
+    - {lookup: ansible.builtin.template, name: 20-splunk.yml.j2}
+    - {lookup: ansible.builtin.file, name: 30-route.yml}
   register: splunk_manifests
   changed_when: splunk_manifests.stdout_lines | select('search', 'configured|created') | list | length > 0
 
