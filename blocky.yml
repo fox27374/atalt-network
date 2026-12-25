@@ -1,0 +1,9 @@
+---
+- name: Blocky DNS
+  hosts: rpi
+  become: true
+  gather_facts: true
+  roles:
+    - role: blocky
+      tags: [blocky]
+...

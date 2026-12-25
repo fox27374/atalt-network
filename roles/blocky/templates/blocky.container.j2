@@ -1,0 +1,18 @@
+# managed by ansible (roles/blocky)
+[Unit]
+Description=Blocky DNS ad-blocker
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image={{ blocky_image }}
+ContainerName=blocky
+Network=host
+Volume={{ blocky_dir }}/config.yml:/app/config.yml:ro
+Exec=--config /app/config.yml
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart blocky
+  ansible.builtin.systemd:
+    name: blocky.service
+    state: restarted
+...

@@ -1,0 +1,37 @@
+# managed by ansible (roles/blocky)
+upstreams:
+  groups:
+    default:
+{% for u in blocky_upstreams %}
+      - {{ u }}
+{% endfor %}
+bootstrapDns:
+{% for b in blocky_bootstrap_dns %}
+  - upstream: {{ b }}
+{% endfor %}
+blocking:
+  denylists:
+    ads:
+{% for b in blocky_blocklists %}
+      - {{ b }}
+{% endfor %}
+{% if blocky_allowlist %}
+  allowlists:
+    ads:
+{% for a in blocky_allowlist %}
+      - {{ a }}
+{% endfor %}
+{% endif %}
+  clientGroupsBlock:
+    default:
+      - ads
+  blockType: {{ blocky_block_type }}
+  refreshPeriod: {{ blocky_refresh_period }}
+caching:
+  minTime: {{ blocky_cache_min_time }}
+  maxTime: {{ blocky_cache_max_time }}
+ports:
+  dns: {{ blocky_dns_port }}
+  http: {{ blocky_http_bind }}:{{ blocky_http_port }}
+log:
+  level: {{ blocky_log_level }}
