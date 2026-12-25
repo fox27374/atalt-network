@@ -15,4 +15,7 @@ firewall_host_rules:
     comment: technitium web
 firewall_trusted_interfaces:
   - wg0
+otel_prometheus_scrapes:
+  - job: blocky
+    targets: ["127.0.0.1:4000"]
 ...

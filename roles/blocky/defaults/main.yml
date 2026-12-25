@@ -1,0 +1,29 @@
+---
+blocky_image: ghcr.io/0xerr0r/blocky:v0.39.0
+blocky_dir: /etc/blocky
+blocky_quadlet_dir: /etc/containers/systemd
+# 53 once Technitium is stopped; 5353 for a trial while Technitium holds 53
+blocky_dns_port: 53
+# API/metrics; loopback only, open firewall 4000 and set 10.x LAN IP here if remote access is wanted
+blocky_http_bind: 127.0.0.1
+blocky_http_port: 4000
+# Prometheus metrics at http://<blocky_http_bind>:<blocky_http_port>/metrics
+blocky_prometheus: true
+blocky_upstreams:
+  - https://dns.quad9.net/dns-query
+  - https://one.one.one.one/dns-query
+# plain IPs, used only to resolve the DoH hostnames above
+blocky_bootstrap_dns:
+  - tcp+udp:9.9.9.9
+  - tcp+udp:1.1.1.1
+blocky_blocklists:
+  - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/pro.txt
+  - https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts
+# allowlist URLs or file paths, applied to group ads
+blocky_allowlist: []
+blocky_refresh_period: 4h
+blocky_block_type: zeroIp
+blocky_cache_min_time: 5m
+blocky_cache_max_time: 30m
+blocky_log_level: info
+...

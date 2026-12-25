@@ -1,0 +1,64 @@
+---
+- name: Install podman
+  ansible.builtin.package:
+    name: podman
+    state: present
+
+- name: Ensure blocky config directory
+  ansible.builtin.file:
+    path: "{{ blocky_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Render blocky config
+  ansible.builtin.template:
+    src: config.yml.j2
+    dest: "{{ blocky_dir }}/config.yml"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart blocky
+
+- name: Install blocky quadlet
+  ansible.builtin.template:
+    src: blocky.container.j2
+    dest: "{{ blocky_quadlet_dir }}/blocky.container"
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - Reload systemd
+    - Restart blocky
+
+# Quadlet units only exist after daemon-reload, so run handlers before enabling
+- name: Apply pending handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start blocky
+  ansible.builtin.systemd:
+    name: blocky.service
+    enabled: true
+    state: started
+
+- name: Wait for blocky DNS port
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ blocky_dns_port }}"
+    timeout: 30
+
+- name: Stat dig
+  ansible.builtin.stat:
+    path: /usr/bin/dig
+  register: blocky_dig
+
+# Smoke check: a resolving name must return an address through blocky
+- name: Resolve test name through blocky
+  ansible.builtin.command:
+    argv: [/usr/bin/dig, +short, +time=5, "@127.0.0.1", -p, "{{ blocky_dns_port }}", example.com]
+  register: blocky_smoke
+  changed_when: false
+  failed_when: blocky_smoke.stdout == ''
+  when: blocky_dig.stat.exists
+...

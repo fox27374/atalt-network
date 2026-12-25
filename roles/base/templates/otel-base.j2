@@ -20,6 +20,17 @@ receivers:
   filelog/fail2ban:
     include:
     - /var/log/fail2ban.log
+{% if otel_prometheus_scrapes %}
+  prometheus:
+    config:
+      scrape_configs:
+{% for j in otel_prometheus_scrapes %}
+      - job_name: {{ j.job }}
+        scrape_interval: {{ j.interval | default('30s') }}
+        static_configs:
+        - targets: {{ j.targets | to_json }}
+{% endfor %}
+{% endif %}
 
 processors:
   batch:
@@ -76,6 +87,9 @@ service:
     metrics:
       receivers:
       - hostmetrics
+{% if otel_prometheus_scrapes %}
+      - prometheus
+{% endif %}
       processors:
       - batch
       - resourcedetection
