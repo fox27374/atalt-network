@@ -43,6 +43,7 @@ Dashboard Studio app, LAN only, at https://splunk.lnxnet.org/app/lnxnet_perf:
 
 - `fleet_overview`: all hosts, CPU/memory/worst disk/load with status colours (CPU 80/95 %, memory 85/95 %, disk 80/90 %). Click a row for `host_detail`.
 - `host_detail`: time series for one host (dropdown). The host list is static in the input; add new hosts there.
+- `wireguard_bird`: WireGuard peers (handshake age, traffic) and BIRD protocols (state, imported/exported routes) from dk-gate, ataltrp01 and atwatrp02. Metrics come from the exporters set up by `roles/base` `setup_netmon`.
 - `dns_blocky`: Blocky rates, latency, top clients and domains (metrics plus `queryLog` events in `lnxnet_logs`).
 
 Files live in `files/apps/lnxnet_perf/`. The play turns them into ConfigMap `splunk-app-lnxnet-perf`
