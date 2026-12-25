@@ -4,6 +4,10 @@ setup_fail2ban: false
 setup_ntp: false
 setup_ssh: false
 setup_bird: false
+# WireGuard + BIRD exporters (loopback), set true on hosts that run wg0 and bird2
+setup_netmon: false
+bird_exporter_port: 9324
+node_exporter_port: 9100
 # false = no Splunk HEC export (nop exporter); stops retry-error log flood when Splunk is down
 otel_hec_enabled: true
 # Prometheus endpoints otel scrapes and ships with the host metrics: [{job: name, targets: ["host:port"], interval: 30s}]

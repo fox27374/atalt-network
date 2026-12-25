@@ -13,4 +13,21 @@
 
 - name: Restart Bird
   ansible.builtin.import_tasks: restart_bird.yml
+
+- name: Reload systemd
+  become: true
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart bird exporter
+  become: true
+  ansible.builtin.systemd:
+    name: prometheus-bird-exporter.service
+    state: restarted
+
+- name: Restart node exporter
+  become: true
+  ansible.builtin.systemd:
+    name: prometheus-node-exporter.service
+    state: restarted
 ...

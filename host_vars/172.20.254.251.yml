@@ -2,4 +2,10 @@
 # atwatrp02.lnxnet.org
 firewall_trusted_interfaces:
   - wg0
+setup_netmon: true
+otel_prometheus_scrapes:
+  - job: bird
+    targets: ["127.0.0.1:{{ bird_exporter_port }}"]
+  - job: wireguard
+    targets: ["127.0.0.1:{{ node_exporter_port }}"]
 ...

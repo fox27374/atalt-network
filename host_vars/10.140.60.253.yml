@@ -12,4 +12,9 @@ firewall_trusted_interfaces:
 otel_prometheus_scrapes:
   - job: blocky
     targets: ["127.0.0.1:4000"]
+  - job: bird
+    targets: ["127.0.0.1:{{ bird_exporter_port }}"]
+  - job: wireguard
+    targets: ["127.0.0.1:{{ node_exporter_port }}"]
+setup_netmon: true
 ...
