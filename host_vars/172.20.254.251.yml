@@ -8,4 +8,5 @@ otel_prometheus_scrapes:
     targets: ["127.0.0.1:{{ bird_exporter_port }}"]
   - job: wireguard
     targets: ["127.0.0.1:{{ node_exporter_port }}"]
+setup_bird: true
 ...

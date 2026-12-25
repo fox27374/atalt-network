@@ -1,6 +1,6 @@
 ---
 # Metrics for WireGuard and BIRD, scraped by otel on loopback (see otel_prometheus_scrapes in host_vars).
-# bird.conf itself is not managed here (setup_bird is off); only monitoring and log rotation.
+# bird.conf is managed by setup_bird.yml; this file only adds monitoring and log rotation.
 - name: Install exporters and logrotate
   become: true
   ansible.builtin.apt:
@@ -91,7 +91,7 @@
     - prometheus-node-exporter.service
     - wg-textfile.timer
 
-# bird logs at debug level (about 50 MB/day on ataltrp01); the same lines reach journald
+# bird.log grew about 50 MB/day on ataltrp01 at debug level; now info and above, rotation is the safety net
 - name: Rotate bird.log
   become: true
   ansible.builtin.copy:

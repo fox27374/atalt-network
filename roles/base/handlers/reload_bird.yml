@@ -1,0 +1,8 @@
+---
+# Graceful reload: only protocols whose config changed restart. A service restart would drop every BGP session (hold time 6 s).
+- name: Reload Bird Service
+  become: true
+  ansible.builtin.command:
+    argv: [birdc, configure]
+  changed_when: true
+...
