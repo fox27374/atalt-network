@@ -25,6 +25,6 @@
 
 - name: Wait for Gateway Programmed
   ansible.builtin.command:
-    argv: [kubectl, -n, "{{ gateway_namespace }}", wait, gateway/{{ gateway_name }}, --for=condition=Programmed, --timeout=5m]
+    argv: [kubectl, -n, "{{ gateway_namespace }}", wait, "gateway/{{ gateway_name }}", --for=condition=Programmed, --timeout=5m]
   changed_when: false
 ...
