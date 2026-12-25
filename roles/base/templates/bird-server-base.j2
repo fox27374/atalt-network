@@ -1,7 +1,7 @@
 router id 172.20.254.254;
 
-log syslog all;
-log "/var/log/bird.log" { debug, info, remote, warning, error, auth, fatal, bug };
+log syslog { info, remote, warning, error, auth, fatal, bug };
+log "/var/log/bird.log" { info, remote, warning, error, auth, fatal, bug };
 
 ipv4 table bgp4;
 
