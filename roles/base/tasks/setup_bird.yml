@@ -7,9 +7,10 @@
 
 - name: Create bird logfile
   become: yes
-  ansible.builtin.file:
-    path: /var/log/bird.log
-    state: touch
+  ansible.builtin.copy:
+    content: ""
+    dest: /var/log/bird.log
+    force: false
     owner: root
     group: bird
     mode: '0664'
@@ -22,7 +23,8 @@
     owner: root
     group: root
     mode: '0644'
-  notify: Restart Bird Service
+    validate: bird -p -c %s
+  notify: Reload Bird Service
   when:
     - wireguard_role == "client"
 
@@ -34,7 +36,8 @@
     owner: root
     group: root
     mode: '0644'
-  notify: Restart Bird Service
+    validate: bird -p -c %s
+  notify: Reload Bird Service
   when:
     - wireguard_role == "server"
 ...

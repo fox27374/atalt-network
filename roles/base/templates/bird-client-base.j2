@@ -1,4 +1,4 @@
-{% set wg0_ip =  hostvars[inventory_hostname]['ansible_wg0']['ipv4']['address'] -%}
+{% set wg0_ip =  ansible_facts['wg0']['ipv4']['address'] -%}
 {% set octets = wg0_ip.split('.') -%}
 {% set as = "65" + octets[3] -%}
 
