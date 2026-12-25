@@ -1,0 +1,65 @@
+---
+- name: Assert Splunk vault secrets are defined
+  ansible.builtin.assert:
+    that:
+      - vault_splunk_admin_password is defined
+      - vault_splunk_hec_token is defined
+    fail_msg: >-
+      vault_splunk_admin_password and vault_splunk_hec_token must be set in
+      group_vars/all/vault.yml (ansible-vault edit group_vars/all/vault.yml)
+
+- name: Apply Splunk namespace
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, -]
+    stdin: "{{ lookup('ansible.builtin.file', '00-namespace.yml') }}"
+  register: splunk_namespace_result
+  changed_when: splunk_namespace_result.stdout_lines | select('search', 'configured|created') | list | length > 0
+
+# Manifest built on stdin so the secret values never reach a command line or the log
+- name: Create or update Splunk secret
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, -]
+    stdin: |
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: "{{ splunk_secret_name }}"
+        namespace: "{{ splunk_namespace }}"
+      type: Opaque
+      data:
+        password: "{{ splunk_admin_password | b64encode }}"
+        hec-token: "{{ splunk_hec_token | b64encode }}"
+  no_log: true
+  register: splunk_secret_result
+  changed_when: splunk_secret_result.stdout_lines | select('search', 'configured|created') | list | length > 0
+  notify: Restart splunk
+
+- name: Apply Splunk config and workload manifests
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, -]
+    stdin: "{{ lookup('ansible.builtin.file', item) }}"
+  loop:
+    - 10-config.yml
+    - 20-splunk.yml
+  register: splunk_manifests
+  changed_when: stdout_lines | select('search', 'configured|created') | list | length > 0
+
+- name: Apply pending handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for Splunk rollout
+  ansible.builtin.command:
+    argv: [kubectl, -n, "{{ splunk_namespace }}", rollout, status, deploy/splunk, --timeout=15m]
+  changed_when: false
+
+# Runs on the k3s node: HEC hostPort 8088 is bound there
+- name: Wait for HEC health
+  ansible.builtin.uri:
+    url: https://localhost:8088/services/collector/health
+    validate_certs: false
+  register: splunk_hec
+  failed_when: false
+  until: splunk_hec.status | default(0) == 200
+  retries: 30
+  delay: 10
+...
