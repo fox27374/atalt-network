@@ -37,7 +37,7 @@ spec:
         fsGroup: 41812
       initContainers:
         - name: install-app-lnxnet-perf
-          image: splunk/splunk:9.4.18
+          image: {{ splunk_image }}
           imagePullPolicy: IfNotPresent
           command: [sh, -c, "cd /src && cp -rL default metadata /dst/"]
           volumeMounts:
@@ -48,7 +48,7 @@ spec:
               mountPath: /dst
       containers:
         - name: splunk
-          image: splunk/splunk:9.4.18
+          image: {{ splunk_image }}
           imagePullPolicy: IfNotPresent
           env:
             - name: SPLUNK_START_ARGS

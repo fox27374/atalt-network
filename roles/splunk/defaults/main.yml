@@ -1,5 +1,7 @@
 ---
 splunk_namespace: splunk
+# Upgrades are one way: Splunk migrates the data in /opt/splunk/var and 9.x cannot read it back
+splunk_image: splunk/splunk:10.9.0.3
 splunk_secret_name: splunk-secrets
 # App lnxnet_perf (roles/splunk/files/apps/lnxnet_perf): ConfigMap key -> path inside the app dir.
 # ConfigMap keys cannot hold "/", so this list is the one place that maps them.
