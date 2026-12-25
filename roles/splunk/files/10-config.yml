@@ -34,3 +34,4 @@ data:
             content:
               settings:
                 tools.proxy.on: true
+                tools.proxy.base: https://splunk.lnxnet.org
