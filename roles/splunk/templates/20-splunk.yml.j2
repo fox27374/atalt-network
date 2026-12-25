@@ -39,7 +39,7 @@ spec:
         - name: install-app-lnxnet-perf
           image: splunk/splunk:9.4.18
           imagePullPolicy: IfNotPresent
-          command: [sh, -c, "cp -rL /src/. /dst/"]
+          command: [sh, -c, "cd /src && cp -rL default metadata /dst/"]
           volumeMounts:
             - name: app-lnxnet-perf-src
               mountPath: /src
