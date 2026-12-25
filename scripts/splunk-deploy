@@ -7,14 +7,15 @@
 #
 # Secret files (one line each, mode 600), created by the operator:
 #   ~/.config/claude-deploy/splunk-admin      Splunk admin password
-#   ~/.config/claude-deploy/splunk-hec-token  HEC token
+# The HEC token is not a file: it is read from the ansible vault (vault_splunk_hec_token in
+# group_vars/all/vault.yml) on claude-rp01, so Splunk and otelcol always use the same value.
 # Secrets are streamed over ssh stdin only; they never appear on a command line or in output.
 set -euo pipefail
 
 HOST=claude-tpr06
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/k8s/splunk"
 ADMIN_FILE="$HOME/.config/claude-deploy/splunk-admin"
-HEC_FILE="$HOME/.config/claude-deploy/splunk-hec-token"
+ANSIBLE_HOST=claude-rp01
 
 dry_run=0
 case "${1:-}" in
@@ -44,25 +45,38 @@ if [[ "$dry_run" -eq 1 ]]; then
   exit 0
 fi
 
-for f in "$ADMIN_FILE" "$HEC_FILE"; do
-  if [[ ! -s "$f" ]]; then
-    echo "missing or empty secret file: $f" >&2
-    exit 1
-  fi
-done
+if [[ ! -s "$ADMIN_FILE" ]]; then
+  echo "missing or empty secret file: $ADMIN_FILE" >&2
+  exit 1
+fi
+
+# Token from the vault, run on the ansible host (vault password stays there). Never printed.
+read_hec() {
+  ssh "$ANSIBLE_HOST" "cd ~/atalt-network && ~/venv-ansible/bin/ansible-vault view group_vars/all/vault.yml" \
+    | sed -n -E "s/^vault_splunk_hec_token:[[:space:]]*['\"]?([^'\"]+)['\"]?[[:space:]]*\$/\\1/p"
+}
+hec="$(read_hec)"
+if [[ -z "$hec" ]]; then
+  echo "vault_splunk_hec_token not found in vault on $ANSIBLE_HOST" >&2
+  exit 1
+fi
 
 ssh "$HOST" "kubectl apply -f -" < "$DIR/00-namespace.yml"
 
 # Secret values go over stdin: line 1 admin password, line 2 HEC token.
 {
   IFS= read -r admin < "$ADMIN_FILE"
-  IFS= read -r hec < "$HEC_FILE"
   printf '%s\n%s\n' "$admin" "$hec"
-} | ssh "$HOST" '{ IFS= read -r a; IFS= read -r t; kubectl -n splunk create secret generic splunk-secrets --from-literal=password="$a" --from-literal=hec-token="$t" --dry-run=client -o yaml | kubectl apply -f -; }' >/dev/null
+} | ssh "$HOST" '{ IFS= read -r a; IFS= read -r t; kubectl -n splunk create secret generic splunk-secrets --from-literal=password="$a" --from-literal=hec-token="$t" --dry-run=client -o yaml | kubectl apply -f -; }' | tee /dev/stderr | grep -q configured && secret_changed=1 || secret_changed=0
 echo "secret splunk-secrets created/updated"
 
 apply_manifests ""
 echo "manifests applied"
+
+# Splunk reads SPLUNK_HEC_TOKEN only at start: a changed secret needs a pod restart.
+if [[ "$secret_changed" -eq 1 ]]; then
+  ssh "$HOST" "kubectl -n splunk rollout restart deploy/splunk"
+fi
 
 ssh "$HOST" "kubectl -n splunk rollout status deploy/splunk --timeout=15m"
 
