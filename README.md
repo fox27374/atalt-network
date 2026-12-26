@@ -81,7 +81,7 @@ Hosts with `setup_netmon: true` (dk-gate, ataltrp01, atwatrp02) run `prometheus-
 
 ## Security updates
 
-All hosts (`setup_unattended_upgrades: true` in group_vars/all) install security updates daily: `unattended-upgrades` on Debian and Ubuntu, `dnf-automatic` on RHEL. When an update needs it, Debian and Ubuntu hosts reboot at `unattended_upgrades_reboot_time` (host local time, default 04:00, staggered in host_vars). A dk-gate reboot briefly interrupts all WireGuard tunnels. ataltpr05 never reboots by itself (`unattended_upgrades_reboot: false`): check it with `needs-restarting -r` and reboot by hand.
+All hosts (`setup_unattended_upgrades: true` in group_vars/all) install security updates daily: `unattended-upgrades` on Debian and Ubuntu, `dnf-automatic` on RHEL. When an update needs it, Debian and Ubuntu hosts reboot at `unattended_upgrades_reboot_time` (host local time, default 04:00, staggered in host_vars). `install_base.yml` also removes unused packages and schedules that reboot for the next night if one is pending; cancel it with `shutdown -c`. A dk-gate reboot briefly interrupts all WireGuard tunnels. ataltpr05 never reboots by itself (`unattended_upgrades_reboot: false`): check it with `needs-restarting -r` and reboot by hand.
 
     ansible-playbook install_base.yml --tags unattended_upgrades
 
