@@ -30,6 +30,8 @@ Secret values are passed on stdin and `no_log` is set; they never appear in outp
 ## UI access
 
 Access the web UI at **https://splunk.lnxnet.org** (LAN only via the gateway; free licence, no login required).
+Dashboards do not refresh on their own: the free licence reports no user capabilities, so a `refresh` setting only
+triggers an "Auto refresh is disabled" warning. Reload the page for new data.
 
 Port-forward still works as a fallback:
 
