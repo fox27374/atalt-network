@@ -40,6 +40,9 @@ spec:
           image: {{ splunk_image }}
           imagePullPolicy: IfNotPresent
           command: [sh, -c, "cd /src && cp -rL default metadata /dst/"]
+          # The volume outlives a reboot and the image chowns it to 41812: any other user cannot overwrite the files
+          securityContext:
+            runAsUser: 41812
           volumeMounts:
             - name: app-lnxnet-perf-src
               mountPath: /src
