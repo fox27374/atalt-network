@@ -3,4 +3,5 @@
   <view name="host_detail"/>
   <view name="dns_blocky"/>
   <view name="wireguard_bird"/>
+  <view name="ssh_security"/>
 </nav>

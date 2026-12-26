@@ -45,6 +45,7 @@ Dashboard Studio app, LAN only, at https://splunk.lnxnet.org/app/lnxnet_perf:
 - `host_detail`: time series for one host (dropdown). The host list is static in the input; add new hosts there.
 - `wireguard_bird`: WireGuard peers (handshake age, traffic) and BIRD protocols (state, imported/exported routes) from dk-gate, ataltrp01 and atwatrp02. Metrics come from the exporters set up by `roles/base` `setup_netmon`.
 - `dns_blocky`: Blocky rates, latency, top clients and domains (metrics plus `queryLog` events in `lnxnet_logs`).
+- `ssh_security`: SSH logins, failed attempts, attacking IPs and countries, logins after 5 or more failures from the same IP, fail2ban bans. Parsing lives in the macros `ssh_auth` and `fail2ban_actions` (`default/macros.conf`). The host list is static, as in `host_detail`.
 
 Files live in `files/apps/lnxnet_perf/`. The play turns them into ConfigMap `splunk-app-lnxnet-perf`
 and an init container copies it into the pod at start (the image chowns `/opt/splunk`, which fails on a read-only mount). A content change rolls the pod, so a dashboard edit restarts Splunk once. Changes go through git, not the UI. A new file needs one
