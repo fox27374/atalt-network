@@ -46,6 +46,50 @@ On a fresh Ubuntu 24.04 with the `ansible` user and its key, run from rp01 in th
 
 Splunk data and the etcd snapshots exist only on ataltpr06. They are not backed up, so a rebuild loses them. k3s upgrades: see `roles/k3s/README.md`.
 
+## Rebuild ataltpr05
+
+ataltpr05 is the agent box: Claude Code and T3 Code run there as user `claude`, without sudo. `agent.yml` sets it up on Ubuntu 26.04 and refuses other systems.
+
+1. Move Home Assistant first (`roles/home_assistant/README.md`). The reinstall deletes everything on ataltpr05.
+2. On ataltpr05, stop T3 Code so that its database is copied complete. This ends all agent sessions:
+
+        sudo systemctl --user -M claude@ stop t3code
+
+3. On rp01, refresh the backup (`/home`, `/etc`, `/root`) and check it. Continue only if this prints `exit=0` and `backup ok`:
+
+        sudo /var/backups/ataltpr05/pull.sh
+        sudo cat /var/backups/ataltpr05/status
+        sudo zstd -t /var/backups/ataltpr05/data.tar.zst && echo backup ok
+
+4. Install Ubuntu Server 26.04 with the static address 10.140.60.249, host name `ataltpr05`, user `dkofler` and the OpenSSH server.
+5. On rp01, as `claude`, create the `ansible` user:
+
+        ssh-keygen -R 10.140.60.249
+        KEY=$(ssh-keygen -y -f ~/.ssh/id_atalt_ansible)
+        ssh -t dkofler@10.140.60.249 "sudo sh -c 'useradd -m -s /bin/bash ansible; install -d -m 700 -o ansible -g ansible /home/ansible/.ssh; echo $KEY > /home/ansible/.ssh/authorized_keys; chown ansible: /home/ansible/.ssh/authorized_keys; chmod 600 /home/ansible/.ssh/authorized_keys; echo \"ansible ALL=(ALL) NOPASSWD:ALL\" > /etc/sudoers.d/ansible; chmod 440 /etc/sudoers.d/ansible'"
+
+6. On rp01, deploy:
+
+        cd ~/atalt-network && git pull --ff-only
+        ansible-galaxy collection install -r requirements.yml
+        ansible-playbook install_base.yml --limit 10.140.60.249
+        ansible-playbook firewall.yml --limit 10.140.60.249
+        ansible-playbook agent.yml
+
+    `agent.yml` creates a new SSH key for `claude`, authorizes it on rp01 and ataltpr06, and removes the key of the old installation there.
+
+7. On rp01, restore projects, threads and Claude sessions. This replaces the new, empty T3 Code data:
+
+        A="ssh -i ~/.ssh/id_atalt_ansible ansible@10.140.60.249"
+        $A "sudo systemctl --user -M claude@ stop t3code && sudo rm -rf /home/claude/.t3/userdata"
+        sudo zstd -dc /var/backups/ataltpr05/data.tar.zst | $A "sudo tar -xpf - -C / home/claude/.t3/userdata home/claude/.t3/worktrees home/claude/.claude/projects home/claude/.claude/plugins home/claude/work"
+        $A "sudo systemctl --user -M claude@ start t3code"
+
+8. On ataltpr05, log in again: `sudo -iu claude`, then `claude` (follow the login), `gh auth login` and `t3 pair`.
+9. When everything works, delete the backup on rp01. It contains old credentials: `sudo rm -r /var/backups/ataltpr05`.
+
+`roles/agent/files/claude` is the source of the global Claude instructions, agents and skills: change them here, a deploy overwrites them on the box. `settings.json` is only created if it is missing. The permission rules of the agent are left out of it on purpose: set them yourself on the box.
+
 ## Checks
 
     ansible-lint
@@ -96,7 +140,7 @@ Hosts with `setup_netmon: true` (dk-gate, ataltrp01, atwatrp02) run `prometheus-
 
 ## Security updates
 
-All hosts (`setup_unattended_upgrades: true` in group_vars/all) install security updates daily: `unattended-upgrades` on Debian and Ubuntu, `dnf-automatic` on RHEL. When an update needs it, Debian and Ubuntu hosts reboot at `unattended_upgrades_reboot_time` (local time, `timezone` in group_vars/all, default 04:00, staggered in host_vars). `install_base.yml` also removes unused packages and schedules that reboot for the next night if one is pending; cancel it with `shutdown -c`. A dk-gate reboot briefly interrupts all WireGuard tunnels. ataltpr05 never reboots by itself (`unattended_upgrades_reboot: false`): check it with `needs-restarting -r` and reboot by hand.
+All hosts (`setup_unattended_upgrades: true` in group_vars/all) install security updates daily: `unattended-upgrades` on Debian and Ubuntu, `dnf-automatic` on RHEL. When an update needs it, Debian and Ubuntu hosts reboot at `unattended_upgrades_reboot_time` (local time, `timezone` in group_vars/all, default 04:00, staggered in host_vars). `install_base.yml` also removes unused packages and schedules that reboot for the next night if one is pending; cancel it with `shutdown -c`. A dk-gate reboot briefly interrupts all WireGuard tunnels. ataltpr05 reboots last, at 05:20, which interrupts running agent sessions.
 
     ansible-playbook install_base.yml --tags unattended_upgrades
 
