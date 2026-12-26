@@ -1,5 +1,4 @@
 ---
-# Without recommends: they bring libvirt's default network, a NAT bridge with its own firewall rules next to Cilium
 - name: Install libvirt and QEMU
   ansible.builtin.apt:
     name:
@@ -11,6 +10,12 @@
     install_recommends: false
     update_cache: true
     cache_valid_time: 3600
+
+# A NAT bridge with its own firewall rules next to Cilium; the VM does not use it
+- name: Keep libvirt's default network off at boot
+  ansible.builtin.file:
+    path: /etc/libvirt/qemu/networks/autostart/default.xml
+    state: absent
 
 - name: Create image volume
   ansible.builtin.command:
