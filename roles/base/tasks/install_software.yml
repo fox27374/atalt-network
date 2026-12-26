@@ -51,4 +51,11 @@
   when:
     - custom_software_packages is defined
     - ansible_facts['distribution'] == "Ubuntu" or ansible_facts['distribution'] == "Debian"
+
+- name: Remove Unused Packages
+  become: true
+  ansible.builtin.apt:
+    autoremove: true
+  when:
+    - ansible_facts['distribution'] == "Ubuntu" or ansible_facts['distribution'] == "Debian"
 ...
