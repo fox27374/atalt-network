@@ -1,0 +1,58 @@
+---
+- name: Create overlay directory
+  become: true
+  ansible.builtin.file:
+    path: "{{ mdt_dir }}"
+    state: directory
+    mode: '0755'
+
+- name: Copy overlay
+  become: true
+  ansible.builtin.copy:
+    src: kustomization.yaml
+    dest: "{{ mdt_dir }}/kustomization.yaml"
+    mode: '0644'
+
+- name: Create targets
+  become: true
+  ansible.builtin.template:
+    src: targets.yaml.j2
+    dest: "{{ mdt_dir }}/targets.yaml"
+    mode: '0644'
+  diff: false
+
+- name: Apply overlay
+  ansible.builtin.command:
+    argv: [kubectl, apply, -k, "{{ mdt_dir }}"]
+  register: mdt_overlay_result
+  changed_when: mdt_overlay_result.stdout_lines | select('search', 'configured|created') | list | length > 0
+
+# Manifest built on stdin so the secret values never reach a command line or the log.
+# After the overlay, which creates the namespace; the gnmic pods wait for the Secret.
+- name: Create or update MDT secret
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, -]
+    stdin: |
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: gnmic-env
+        namespace: mdt
+      type: Opaque
+      stringData: {{ mdt_env | to_json }}
+  no_log: true
+  register: mdt_secret_result
+  changed_when: mdt_secret_result.stdout_lines | select('search', 'configured|created') | list | length > 0
+
+- name: Restart gnmic with the new logins
+  ansible.builtin.command:
+    argv: [kubectl, -n, mdt, rollout, restart, deploy/gnmic]
+  when: mdt_secret_result.stdout is search('secret/gnmic-env configured')
+  changed_when: true
+
+- name: Wait for rollout
+  ansible.builtin.command:
+    argv: [kubectl, -n, mdt, rollout, status, "deploy/{{ item }}", --timeout=5m]
+  loop: [consul, nats, gnmic, gnmic-output]
+  changed_when: false
+...

@@ -1,0 +1,23 @@
+# Overlay on github.com/fox27374/mdt v2.23.0 (update: change both refs)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mdt
+resources:
+  - https://github.com/fox27374/mdt//gnmic/k8s?ref=fc16107a1fe8d41a9cf84c2564e30f705df09e99
+components:
+  - https://github.com/fox27374/mdt//gnmic/k8s/components/targets-consul?ref=fc16107a1fe8d41a9cf84c2564e30f705df09e99
+patches:
+  - path: targets.yaml
+  # Not used here: the OpenTelemetry collector and the monitor
+  - target: {name: otel-collector}
+    patch: |-
+      $patch: delete
+      kind: any
+      metadata:
+        name: any
+  - target: {name: monitor}
+    patch: |-
+      $patch: delete
+      kind: any
+      metadata:
+        name: any
