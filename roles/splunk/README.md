@@ -1,6 +1,6 @@
 # Splunk (HEC target for otelcol)
 
-Splunk Enterprise, free licence, as a single-replica k3s workload on `ataltpr06`
+Splunk Enterprise, free licence (`SPLUNK_LICENSE_URI=Free`, set at every pod start), as a single-replica k3s workload on `ataltpr06`
 (ssh user `ansible`, host `10.140.60.248`). Receives otelcol events and metrics on HEC
 `https://hec.lnxnet.org:8088/services/collector` (self-signed TLS, token auth).
 

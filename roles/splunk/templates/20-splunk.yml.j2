@@ -55,6 +55,9 @@ spec:
               value: --accept-license
             - name: SPLUNK_GENERAL_TERMS
               value: --accept-sgt-current-at-splunk-com
+            # /opt/splunk/etc is not persistent: without this every new pod starts on the trial licence, which needs a login
+            - name: SPLUNK_LICENSE_URI
+              value: Free
             - name: SPLUNK_DEFAULTS_URL
               value: /tmp/defaults/default.yml
             - name: SPLUNK_PASSWORD
