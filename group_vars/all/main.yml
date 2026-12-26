@@ -24,6 +24,8 @@ uninstall_software_packages:
   - ufw
   - syslog-ng*  # metapackage alone leaves syslog-ng-core and modules
 
+setup_unattended_upgrades: true
+
 otel_version: 0.142.0
 
 ntp_servers:

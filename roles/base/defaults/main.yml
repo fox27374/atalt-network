@@ -4,8 +4,10 @@ setup_fail2ban: false
 setup_ntp: false
 setup_ssh: false
 setup_bird: false
-# Debian security updates only; reboots at this local time when an update needs it
+# Daily security updates (unattended-upgrades on Debian/Ubuntu, dnf-automatic on RedHat)
 setup_unattended_upgrades: false
+# Reboot when an update needs it; the time is host local time and applies to Debian/Ubuntu only
+unattended_upgrades_reboot: true
 unattended_upgrades_reboot_time: "04:00"
 # WireGuard + BIRD exporters (loopback), set true on hosts that run wg0 and bird2
 setup_netmon: false

@@ -24,4 +24,6 @@ firewall_trusted_interfaces:
   - cilium_net
   - cilium_vxlan
   - "lxc*"
+# Host clock is UTC; 02:30 is 03:30 CET / 04:30 CEST
+unattended_upgrades_reboot_time: "02:30"
 ...

@@ -9,4 +9,5 @@ otel_prometheus_scrapes:
   - job: wireguard
     targets: ["127.0.0.1:{{ node_exporter_port }}"]
 setup_bird: true
+unattended_upgrades_reboot_time: "05:00"
 ...

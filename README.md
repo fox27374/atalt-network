@@ -69,6 +69,8 @@ Hosts with `setup_netmon: true` (dk-gate, ataltrp01, atwatrp02) run `prometheus-
 
 ## Security updates
 
-Hosts with `setup_unattended_upgrades: true` (dk-gate) install Debian security updates daily and reboot at `unattended_upgrades_reboot_time` (default 04:00 local time) when an update needs it. A dk-gate reboot briefly interrupts all WireGuard tunnels.
+All hosts (`setup_unattended_upgrades: true` in group_vars/all) install security updates daily: `unattended-upgrades` on Debian and Ubuntu, `dnf-automatic` on RHEL. When an update needs it, Debian and Ubuntu hosts reboot at `unattended_upgrades_reboot_time` (host local time, default 04:00, staggered in host_vars). A dk-gate reboot briefly interrupts all WireGuard tunnels. ataltpr05 never reboots by itself (`unattended_upgrades_reboot: false`): check it with `needs-restarting -r` and reboot by hand.
 
-    ansible-playbook install_base.yml --tags unattended_upgrades --limit 172.20.254.254
+    ansible-playbook install_base.yml --tags unattended_upgrades
+
+Raspberry Pi kernel and firmware packages come from the Raspberry Pi archive, not Debian-Security, so they are not covered. `install_base.yml` upgrades them.
