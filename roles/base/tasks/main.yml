@@ -1,4 +1,9 @@
 ---
+# First: reboot times are local time
+- name: Setup timezone
+  ansible.builtin.import_tasks: setup_timezone.yml
+  tags: timezone
+
 - name: Install Software
   ansible.builtin.import_tasks: install_software.yml
   tags: install

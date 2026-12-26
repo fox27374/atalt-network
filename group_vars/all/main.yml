@@ -26,6 +26,9 @@ uninstall_software_packages:
 
 setup_unattended_upgrades: true
 
+# One zone for all hosts keeps the staggered reboot times apart in summer and winter
+timezone: Europe/Vienna
+
 otel_version: 0.142.0
 
 ntp_servers:
