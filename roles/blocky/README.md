@@ -1,6 +1,6 @@
 # blocky
 
-Blocky DNS ad-blocker as a podman Quadlet container (`blocky.service`), host network, for the LAN on `rpi` hosts. Replaced Technitium DNS.
+Blocky DNS ad-blocker as a podman Quadlet container (`blocky.service`), host network, for the LAN on the `rpi` hosts except atwatrp02 (Debian 12: podman 4.3, Quadlet needs 4.4 or newer). Replaced Technitium DNS.
 
 Run: `ansible-playbook blocky.yml --tags blocky`
 

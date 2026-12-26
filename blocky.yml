@@ -1,6 +1,7 @@
 ---
 - name: Blocky DNS
-  hosts: rpi
+  # atwatrp02 (Debian 12) has podman 4.3, Quadlet needs 4.4 or newer
+  hosts: rpi:!172.20.254.251
   become: true
   gather_facts: true
   roles:
