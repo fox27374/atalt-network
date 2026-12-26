@@ -1,0 +1,229 @@
+---
+- name: Stat k3s binary and service
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /usr/local/bin/k3s
+    - /etc/systemd/system/k3s.service
+    - /usr/local/bin/helm
+  register: k3s_files
+
+- name: Set install state
+  ansible.builtin.set_fact:
+    k3s_binary_exists: "{{ k3s_files.results[0].stat.exists }}"
+    k3s_service_exists: "{{ k3s_files.results[1].stat.exists }}"
+    k3s_helm_exists: "{{ k3s_files.results[2].stat.exists }}"
+
+- name: Read running k3s flags
+  ansible.builtin.command:
+    argv: [systemctl, show, --property=ExecStart, k3s]
+  register: k3s_exec_start
+  changed_when: false
+  check_mode: false
+  when: k3s_service_exists
+
+- name: Stop if the k3s flags differ
+  ansible.builtin.assert:
+    that: k3s_live_args == k3s_wanted_args
+    fail_msg: >-
+      k3s runs with different flags than k3s_server_args. This role never changes them, also not with k3s_upgrade.
+      The pod CIDR, service CIDR and cluster DNS cannot be changed on an existing cluster. For other flags edit
+      /etc/systemd/system/k3s.service, restart k3s, then run this again.
+      Installed: {{ k3s_live_args }} Wanted: {{ k3s_wanted_args }}
+  vars:
+    k3s_live_args: "{{ k3s_exec_start.stdout | regex_search('argv\\[\\]=/usr/local/bin/k3s (.*?) ;', '\\1') | first }}"
+    k3s_wanted_args: "{{ k3s_server_args | join(' ') }}"
+  when: k3s_service_exists
+
+- name: Read installed k3s version
+  ansible.builtin.command:
+    argv: [/usr/local/bin/k3s, --version]
+  register: k3s_installed
+  changed_when: false
+  check_mode: false
+  when: k3s_binary_exists
+
+- name: Set installed k3s version
+  ansible.builtin.set_fact:
+    k3s_installed_version: "{{ k3s_installed.stdout.split()[2] if k3s_binary_exists else '' }}"
+
+- name: Stop if the k3s version differs
+  ansible.builtin.assert:
+    that:
+      - k3s_upgrade | bool
+      - k3s_version is version(k3s_installed_version, '>')
+    fail_msg: >-
+      k3s {{ k3s_installed_version }} is installed, k3s_version is {{ k3s_version }}.
+      Run with -e k3s_upgrade=true to upgrade. A downgrade is not possible.
+  when: k3s_binary_exists and k3s_installed_version != k3s_version
+
+- name: Save etcd snapshot before the upgrade
+  ansible.builtin.command:
+    argv: [/usr/local/bin/k3s, etcd-snapshot, save, --name, "pre-{{ k3s_version | replace('+', '-') }}"]
+  changed_when: true
+  when: k3s_service_exists and k3s_installed_version != k3s_version
+
+- name: Install k3s binary
+  ansible.builtin.get_url:
+    url: "https://github.com/k3s-io/k3s/releases/download/{{ k3s_version | urlencode }}/k3s"
+    dest: /usr/local/bin/k3s
+    checksum: "{{ k3s_checksum }}"
+    owner: root
+    group: root
+    mode: '0755'
+  when: k3s_installed_version != k3s_version
+
+- name: Restart k3s with the new version
+  ansible.builtin.systemd:
+    name: k3s
+    state: restarted
+  when: k3s_service_exists and k3s_installed_version != k3s_version
+
+- name: Create k3s service
+  when: not k3s_service_exists
+  block:
+    - name: Download k3s installer
+      ansible.builtin.get_url:
+        url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh"
+        dest: /root/k3s-install.sh
+        checksum: "{{ k3s_installer_checksum }}"
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Run k3s installer
+      ansible.builtin.command:
+        argv: "{{ ['/root/k3s-install.sh'] + k3s_server_args }}"
+      environment:
+        INSTALL_K3S_SKIP_DOWNLOAD: "true"
+      changed_when: true
+
+# kubernetes.core.helm needs it on the managed host
+- name: Install PyYAML
+  ansible.builtin.package:
+    name: python3-yaml
+    state: present
+
+- name: Install Helm
+  when: not k3s_helm_exists
+  block:
+    - name: Download Helm
+      ansible.builtin.get_url:
+        url: "https://get.helm.sh/helm-{{ helm_version }}-linux-amd64.tar.gz"
+        dest: "/root/helm-{{ helm_version }}.tar.gz"
+        checksum: "{{ helm_checksum }}"
+        owner: root
+        group: root
+        mode: '0600'
+
+    - name: Unpack Helm
+      ansible.builtin.unarchive:
+        src: "/root/helm-{{ helm_version }}.tar.gz"
+        dest: /usr/local/bin
+        remote_src: true
+        include: [linux-amd64/helm]
+        extra_opts: [--strip-components=1]
+        owner: root
+        group: root
+        mode: '0755'
+
+- name: Read Helm version
+  ansible.builtin.command:
+    argv: [/usr/local/bin/helm, version, --short]
+  register: k3s_helm
+  changed_when: false
+  check_mode: false
+
+- name: Stop if the Helm version differs
+  ansible.builtin.assert:
+    that: k3s_helm.stdout.split('+')[0] == helm_version
+    fail_msg: >-
+      Helm {{ k3s_helm.stdout }} is installed, helm_version is {{ helm_version }}.
+      Remove /usr/local/bin/helm and run this again to install {{ helm_version }}.
+
+# The jsonpath prints nothing when the CRD is missing
+- name: Read Gateway API CRD versions
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - get
+      - crd
+      - "{{ item.crd }}"
+      - --ignore-not-found
+      - -o
+      - jsonpath={.metadata.annotations.gateway\.networking\.k8s\.io/bundle-version}
+  loop: "{{ gateway_api_manifests }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: k3s_gateway_crds
+  changed_when: false
+  check_mode: false
+
+- name: Download Gateway API CRDs
+  ansible.builtin.get_url:
+    url: "{{ item.item.url }}"
+    dest: "/root/gateway-api-{{ gateway_api_version }}-{{ item.item.name }}"
+    checksum: "{{ item.item.checksum }}"
+    owner: root
+    group: root
+    mode: '0600'
+  loop: "{{ k3s_gateway_crds.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: item.stdout != gateway_api_version
+
+# Before Cilium: its operator only looks for these CRDs at start
+- name: Apply Gateway API CRDs
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, "/root/gateway-api-{{ gateway_api_version }}-{{ item.item.name }}"]
+  loop: "{{ k3s_gateway_crds.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  changed_when: true
+  when: item.stdout != gateway_api_version
+
+- name: Install Cilium
+  kubernetes.core.helm:
+    name: cilium
+    chart_ref: cilium
+    chart_repo_url: https://helm.cilium.io/
+    chart_version: "{{ cilium_version }}"
+    release_namespace: kube-system
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+    values:
+      gatewayAPI:
+        enabled: true
+      ipam:
+        operator:
+          clusterPoolIPv4PodCIDRList:
+            - "{{ k3s_cluster_cidr }}"
+      k8sClientRateLimit:
+        burst: 60
+        qps: 32
+      k8sServiceHost: "{{ cilium_k8s_service_host }}"
+      k8sServicePort: 6443
+      kubeProxyReplacement: true
+      l2announcements:
+        enabled: true
+      operator:
+        replicas: 1
+      # Leftovers of the first install, unknown to the chart. Dropping them would redeploy
+      # Cilium, so remove both with the next Cilium upgrade
+      namespace: kube-system
+      versioni: 1.19.2
+
+# The node only gets Ready once Cilium provides the pod network
+- name: Wait for Cilium and CoreDNS
+  ansible.builtin.command:
+    argv: [kubectl, -n, kube-system, rollout, status, "{{ item }}", --timeout=10m]
+  loop:
+    - daemonset/cilium
+    - deployment/cilium-operator
+    - deployment/coredns
+  changed_when: false
+
+- name: Wait for node Ready
+  ansible.builtin.command:
+    argv: [kubectl, wait, node, --all, --for=condition=Ready, --timeout=5m]
+  changed_when: false
+...

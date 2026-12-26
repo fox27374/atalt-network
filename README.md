@@ -31,6 +31,18 @@ It must contain:
 
     ansible-playbook install_base.yml
 
+## Rebuild ataltpr06
+
+On a fresh Ubuntu 24.04 with the `ansible` user and its key, run from rp01 in this order:
+
+    ansible-playbook install_base.yml --limit 10.140.60.248
+    ansible-playbook firewall.yml --limit 10.140.60.248
+    ansible-playbook k3s.yml
+    ansible-playbook gateway.yml
+    ansible-playbook splunk.yml
+
+Splunk data and the etcd snapshots exist only on ataltpr06. They are not backed up, so a rebuild loses them. k3s upgrades: see `roles/k3s/README.md`.
+
 ## Checks
 
     ansible-lint
