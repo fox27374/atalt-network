@@ -45,6 +45,18 @@ Canary first, then everything:
     ansible-playbook firewall.yml --limit 10.140.60.252
     ansible-playbook firewall.yml
 
+## SSH
+
+dk-gate has SSH open to the internet. `setup_ssh` manages its whole `sshd_config`: only `ssh_users` may log in, `ansible` with its key only, the others also with a password (`password_auth: true`). `setup_fail2ban` bans an address for 1 h after 5 failed logins in 10 minutes, longer for repeat offenders (max 1 week). The LAN and the WireGuard network are never banned.
+
+Check first, and keep a second SSH session open while applying:
+
+    ansible-playbook install_base.yml --tags ssh,fail2ban --limit 172.20.254.254 --check --diff
+
+Unban an address on dk-gate:
+
+    sudo fail2ban-client unban <ip>
+
 ## Gateway
 
 `gateway.yml` applies the shared Cilium Gateway `lan-gateway` (namespace `gateway`, 10.140.60.100, HTTPS on `*.lnxnet.org`, HTTP redirects to HTTPS) and its wildcard certificate. See `roles/gateway/README.md`.

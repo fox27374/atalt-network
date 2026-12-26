@@ -15,3 +15,7 @@ PasswordAuthentication yes
 {% else %}
 PasswordAuthentication no
 {% endif %}
+
+# Ansible logs in with its key only. Match blocks must stay at the end of the file.
+Match User ansible
+  PasswordAuthentication no
