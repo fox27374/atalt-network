@@ -2,4 +2,6 @@
 # ataltpr05.lnxnet.org
 # MicroShift/OVN needs firewalld; managed separately.
 firewall_enabled: false
+# Agent box with MicroShift: a reboot kills running sessions, so reboot it by hand
+unattended_upgrades_reboot: false
 ...

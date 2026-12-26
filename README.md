@@ -66,3 +66,11 @@ Hosts with `setup_netmon: true` (dk-gate, ataltrp01, atwatrp02) run `prometheus-
 `bird.conf` on dk-gate (server template) and ataltrp01, atwatrp02 (client template) is managed by `roles/base/tasks/setup_bird.yml` (`setup_bird: true` in host_vars). Configs are checked with `bird -p -c` before they are written, and applied with `birdc configure`, which keeps BGP sessions up (a service restart would drop them; hold time is 6 s). Logging is info and above. Check first, dk-gate last:
 
     ansible-playbook install_base.yml --tags bird --limit <ip> --check --diff
+
+## Security updates
+
+All hosts (`setup_unattended_upgrades: true` in group_vars/all) install security updates daily: `unattended-upgrades` on Debian and Ubuntu, `dnf-automatic` on RHEL. When an update needs it, Debian and Ubuntu hosts reboot at `unattended_upgrades_reboot_time` (host local time, default 04:00, staggered in host_vars). A dk-gate reboot briefly interrupts all WireGuard tunnels. ataltpr05 never reboots by itself (`unattended_upgrades_reboot: false`): check it with `needs-restarting -r` and reboot by hand.
+
+    ansible-playbook install_base.yml --tags unattended_upgrades
+
+Raspberry Pi kernel and firmware packages come from the Raspberry Pi archive, not Debian-Security, so they are not covered. `install_base.yml` upgrades them.

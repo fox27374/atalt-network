@@ -42,4 +42,10 @@
   tags: bird
   when:
     - setup_bird
+
+- name: Setup unattended-upgrades
+  ansible.builtin.import_tasks: setup_unattended_upgrades.yml
+  tags: unattended_upgrades
+  when:
+    - setup_unattended_upgrades
 ...
