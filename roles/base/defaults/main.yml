@@ -4,6 +4,9 @@ setup_fail2ban: false
 setup_ntp: false
 setup_ssh: false
 setup_bird: false
+# Debian security updates only; reboots at this local time when an update needs it
+setup_unattended_upgrades: false
+unattended_upgrades_reboot_time: "04:00"
 # WireGuard + BIRD exporters (loopback), set true on hosts that run wg0 and bird2
 setup_netmon: false
 bird_exporter_port: 9324
