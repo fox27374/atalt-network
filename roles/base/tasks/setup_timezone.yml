@@ -1,0 +1,18 @@
+---
+- name: Read timezone
+  ansible.builtin.command:
+    argv: [timedatectl, show, --property=Timezone, --value]
+  register: base_timezone
+  changed_when: false
+  check_mode: false
+
+# Running daemons keep the old zone for their log timestamps until they restart.
+# bird is left alone: a restart drops the BGP sessions, and the next reboot fixes it.
+- name: Set timezone
+  become: true
+  ansible.builtin.command:
+    argv: [timedatectl, set-timezone, "{{ timezone }}"]
+  when: base_timezone.stdout != timezone
+  changed_when: true
+  notify: Restart fail2ban Service
+...
