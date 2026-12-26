@@ -21,11 +21,12 @@
     mode: '0644'
   diff: false
 
+# kubectl reports the PodDisruptionBudget as configured on every run, even without a difference
 - name: Apply overlay
   ansible.builtin.command:
     argv: [kubectl, apply, -k, "{{ mdt_dir }}"]
   register: mdt_overlay_result
-  changed_when: mdt_overlay_result.stdout_lines | select('search', 'configured|created') | list | length > 0
+  changed_when: mdt_overlay_result.stdout_lines | select('match', '(?!poddisruptionbudget).*(configured|created)') | list | length > 0
 
 # Manifest built on stdin so the secret values never reach a command line or the log.
 # After the overlay, which creates the namespace; the gnmic pods wait for the Secret.
@@ -39,7 +40,10 @@
         name: gnmic-env
         namespace: mdt
       type: Opaque
-      stringData: {{ mdt_env | to_json }}
+      data:
+      {% for key, value in mdt_env.items() %}
+        {{ key }}: "{{ value | b64encode }}"
+      {% endfor %}
   no_log: true
   register: mdt_secret_result
   changed_when: mdt_secret_result.stdout_lines | select('search', 'configured|created') | list | length > 0
