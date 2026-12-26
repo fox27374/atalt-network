@@ -41,6 +41,7 @@ On a fresh Ubuntu 24.04 with the `ansible` user and its key, run from rp01 in th
     ansible-playbook k3s.yml
     ansible-playbook gateway.yml
     ansible-playbook splunk.yml
+    ansible-playbook home_assistant.yml   # needs the disk image, see roles/home_assistant/README.md
 
 Splunk data and the etcd snapshots exist only on ataltpr06. They are not backed up, so a rebuild loses them. k3s upgrades: see `roles/k3s/README.md`.
 

@@ -1,0 +1,16 @@
+---
+home_assistant_vm: home-assistant
+home_assistant_uuid: 35801f74-3586-48fd-a74b-60821bb76e25
+home_assistant_memory_mib: 3072
+home_assistant_vcpus: 2
+home_assistant_mac: 52:54:00:35:96:64
+# Set inside Home Assistant OS, not by this role
+home_assistant_ip: 10.140.60.251
+
+home_assistant_image_dir: /var/lib/libvirt/images
+home_assistant_disk: "{{ home_assistant_image_dir }}/home-assistant.qcow2"
+# Own volume: the disk can grow to 32 GB and must not fill the root filesystem k3s uses
+home_assistant_vg: ubuntu-vg
+home_assistant_lv: libvirt
+home_assistant_lv_size: 50G
+...

@@ -1,0 +1,106 @@
+---
+# Without recommends: they bring libvirt's default network, a NAT bridge with its own firewall rules next to Cilium
+- name: Install libvirt and QEMU
+  ansible.builtin.apt:
+    name:
+      - libvirt-clients
+      - libvirt-daemon-system
+      - ovmf
+      - qemu-system-x86
+      - qemu-utils
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create image volume
+  ansible.builtin.command:
+    argv: [lvcreate, --yes, --name, "{{ home_assistant_lv }}", --size, "{{ home_assistant_lv_size }}", "{{ home_assistant_vg }}"]
+    creates: "/dev/{{ home_assistant_vg }}/{{ home_assistant_lv }}"
+
+- name: Read image volume filesystem
+  ansible.builtin.command:
+    argv: [lsblk, --noheadings, --output, FSTYPE, "/dev/{{ home_assistant_vg }}/{{ home_assistant_lv }}"]
+  register: home_assistant_fs
+  changed_when: false
+
+- name: Create image filesystem
+  ansible.builtin.command:
+    argv: [mkfs.ext4, -q, "/dev/{{ home_assistant_vg }}/{{ home_assistant_lv }}"]
+  when: home_assistant_fs.stdout | trim | length == 0
+  changed_when: true
+
+- name: Mount image volume
+  ansible.posix.mount:
+    path: "{{ home_assistant_image_dir }}"
+    src: "/dev/{{ home_assistant_vg }}/{{ home_assistant_lv }}"
+    fstype: ext4
+    opts: defaults
+    state: mounted
+
+- name: Set image directory permissions
+  ansible.builtin.file:
+    path: "{{ home_assistant_image_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0711'
+
+- name: Stat disk image
+  ansible.builtin.stat:
+    path: "{{ home_assistant_disk }}"
+    get_checksum: false
+  register: home_assistant_image
+
+- name: Assert disk image exists
+  ansible.builtin.assert:
+    that: home_assistant_image.stat.exists
+    fail_msg: "Copy the Home Assistant disk to {{ home_assistant_disk }} first, see roles/home_assistant/README.md"
+
+- name: Render VM definition
+  ansible.builtin.template:
+    src: domain.xml.j2
+    dest: /etc/libvirt/home-assistant.xml
+    owner: root
+    group: root
+    mode: '0600'
+  register: home_assistant_definition
+
+- name: List defined VMs
+  ansible.builtin.command:
+    argv: [virsh, list, --all, --name]
+  register: home_assistant_vms
+  changed_when: false
+
+# A changed definition takes effect at the next start of the VM
+- name: Define VM
+  ansible.builtin.command:
+    argv: [virsh, define, --validate, /etc/libvirt/home-assistant.xml]
+  when: home_assistant_definition is changed or home_assistant_vm not in home_assistant_vms.stdout_lines
+  changed_when: true
+
+- name: Start VM at boot
+  ansible.builtin.command:
+    argv: [virsh, autostart, "{{ home_assistant_vm }}"]
+    creates: "/etc/libvirt/qemu/autostart/{{ home_assistant_vm }}.xml"
+
+- name: List running VMs
+  ansible.builtin.command:
+    argv: [virsh, list, --name]
+  register: home_assistant_running
+  changed_when: false
+
+- name: Start VM
+  ansible.builtin.command:
+    argv: [virsh, start, "{{ home_assistant_vm }}"]
+  when: home_assistant_vm not in home_assistant_running.stdout_lines
+  changed_when: true
+
+# From the control host: with macvtap the VM's own host cannot reach it
+- name: Wait for Home Assistant
+  ansible.builtin.wait_for:
+    host: "{{ home_assistant_ip }}"
+    port: 8123
+    timeout: 600
+  delegate_to: localhost
+  become: false
+...
