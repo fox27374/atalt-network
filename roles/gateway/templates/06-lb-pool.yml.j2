@@ -1,0 +1,9 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: lb-ip-pool
+spec:
+  blocks:
+    - start: {{ gateway_lb_pool_start }}
+      stop: {{ gateway_lb_pool_stop }}

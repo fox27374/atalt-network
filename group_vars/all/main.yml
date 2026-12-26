@@ -48,4 +48,6 @@ wireguard_role: client
 # Gateway VIP (roles/gateway); Blocky answers LAN gateway names with it directly
 gateway_ip: 10.140.60.100
 hetzner_dns_token: "{{ vault_hetzner_dns_token }}"
+# Let's Encrypt account, applied by roles/gateway
+letsencrypt_email: "{{ vault_letsencrypt_email }}"
 ...

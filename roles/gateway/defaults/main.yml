@@ -2,4 +2,16 @@
 gateway_namespace: gateway
 gateway_name: lan-gateway
 gateway_domain: lnxnet.org
+
+cert_manager_version: v1.20.0
+cert_manager_webhook_hetzner_version: 0.6.7
+external_dns_version: 1.20.0
+external_dns_webhook_version: v0.3.2
+
+# Change to https://acme-staging-v02.api.letsencrypt.org/directory for tests
+letsencrypt_server: https://acme-v02.api.letsencrypt.org/directory
+
+# LAN addresses Cilium may hand out; must contain gateway_ip
+gateway_lb_pool_start: 10.140.60.100
+gateway_lb_pool_stop: 10.140.60.120
 ...
