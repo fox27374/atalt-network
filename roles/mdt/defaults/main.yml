@@ -1,0 +1,12 @@
+---
+mdt_dir: /etc/mdt
+# Device logins, the keys of Secret gnmic-env
+mdt_env:
+  FW_USERNAME: "{{ vault_mdt_fw_username }}"
+  FW_PASSWORD: "{{ vault_mdt_fw_password }}"
+  SWITCH_USERNAME: "{{ vault_mdt_switch_username }}"
+  SWITCH_PASSWORD: "{{ vault_mdt_switch_password }}"
+# Consul service definitions (HCL), one `services` block per device: name = the group (profile and logins),
+# id = the target name, meta = site and mgmt_ip. In the vault because this repo is public.
+mdt_targets: "{{ vault_mdt_targets }}"
+...
