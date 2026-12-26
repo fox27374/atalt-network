@@ -1,5 +1,6 @@
 ---
-- name: Apply Gateway namespace
+# cert-manager is missing here: Helm created and owns that namespace
+- name: Apply namespaces
   ansible.builtin.command:
     argv: [kubectl, apply, -f, -]
     stdin: "{{ lookup('ansible.builtin.file', '00-namespace.yml') }}"
@@ -11,6 +12,29 @@
   ansible.builtin.assert:
     that: hetzner_dns_token is defined
     fail_msg: vault_hetzner_dns_token must be set in group_vars/all/vault.yml (ansible-vault edit group_vars/all/vault.yml)
+
+- name: Install cert-manager
+  kubernetes.core.helm:
+    name: cert-manager
+    chart_ref: cert-manager
+    chart_repo_url: https://charts.jetstack.io
+    chart_version: "{{ cert_manager_version }}"
+    release_namespace: cert-manager
+    create_namespace: true
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+    values:
+      crds:
+        enabled: true
+
+# Its admission webhook must answer before the Hetzner chart and the issuer can be applied
+- name: Wait for cert-manager
+  ansible.builtin.command:
+    argv: [kubectl, -n, cert-manager, rollout, status, "deployment/{{ item }}", --timeout=5m]
+  loop:
+    - cert-manager
+    - cert-manager-cainjector
+    - cert-manager-webhook
+  changed_when: false
 
 - name: Create or update cert-manager Hetzner token secret
   ansible.builtin.command:
@@ -45,11 +69,54 @@
   changed_when: gateway_externaldns_secret.stdout_lines | select('search', 'configured|created') | list | length > 0
   notify: Restart external-dns
 
+- name: Install cert-manager Hetzner webhook
+  kubernetes.core.helm:
+    name: cert-manager-webhook-hetzner
+    chart_ref: cert-manager-webhook-hetzner
+    chart_repo_url: https://charts.hetzner.cloud
+    chart_version: "{{ cert_manager_webhook_hetzner_version }}"
+    release_namespace: cert-manager
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+
+- name: Install external-dns
+  kubernetes.core.helm:
+    name: external-dns
+    chart_ref: external-dns
+    chart_repo_url: https://kubernetes-sigs.github.io/external-dns/
+    chart_version: "{{ external_dns_version }}"
+    release_namespace: external-dns
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+    values:
+      domainFilters:
+        - "{{ gateway_domain }}"
+      interval: 1m
+      logLevel: info
+      metrics:
+        enabled: false
+      namespaceOverride: external-dns
+      policy: sync
+      provider:
+        name: webhook
+        webhook:
+          env:
+            - name: HETZNER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hetzner
+                  key: token
+          image:
+            repository: docker.io/hetzner/external-dns-hetzner-webhook
+            tag: "{{ external_dns_webhook_version }}"
+      sources:
+        - gateway-httproute
+
 - name: Apply Gateway manifests
   ansible.builtin.command:
     argv: [kubectl, apply, -f, -]
     stdin: "{{ lookup('ansible.builtin.template', item) }}"
   loop:
+    - 05-issuer.yml.j2
+    - 06-lb-pool.yml.j2
     - 10-certificate.yml.j2
     - 20-gateway.yml.j2
     - 30-http-redirect.yml.j2

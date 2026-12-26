@@ -26,6 +26,7 @@ It must contain:
     vault_splunk_hec_token: <token>
     vault_splunk_admin_password: <password>
     vault_hetzner_dns_token: <token>   # Hetzner DNS API token, applied by gateway.yml
+    vault_letsencrypt_email: <address>   # Let's Encrypt account, applied by gateway.yml
 
 ## Run
 
@@ -71,7 +72,7 @@ Unban an address on dk-gate:
 
 ## Gateway
 
-`gateway.yml` applies the shared Cilium Gateway `lan-gateway` (namespace `gateway`, 10.140.60.100, HTTPS on `*.lnxnet.org`, HTTP redirects to HTTPS) and its wildcard certificate. See `roles/gateway/README.md`.
+`gateway.yml` applies the shared Cilium Gateway `lan-gateway` (namespace `gateway`, 10.140.60.100, HTTPS on `*.lnxnet.org`, HTTP redirects to HTTPS) and its wildcard certificate. It also installs cert-manager, its Hetzner webhook and external-dns. Run `k3s.yml` first on a new cluster. See `roles/gateway/README.md`.
 
 Run from rp01:
 
