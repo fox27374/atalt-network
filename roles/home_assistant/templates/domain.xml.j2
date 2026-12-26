@@ -1,0 +1,47 @@
+<!-- Managed by Ansible (roles/home_assistant) -->
+<domain type='kvm'>
+  <name>{{ home_assistant_vm }}</name>
+  <uuid>{{ home_assistant_uuid }}</uuid>
+  <memory unit='MiB'>{{ home_assistant_memory_mib }}</memory>
+  <vcpu>{{ home_assistant_vcpus }}</vcpu>
+  <os firmware='efi'>
+    <type arch='x86_64' machine='q35'>hvm</type>
+    <firmware>
+      <feature enabled='no' name='enrolled-keys'/>
+      <feature enabled='no' name='secure-boot'/>
+    </firmware>
+    <boot dev='hd'/>
+  </os>
+  <features>
+    <acpi/>
+    <apic/>
+  </features>
+  <cpu mode='host-passthrough'/>
+  <clock offset='utc'/>
+  <on_poweroff>destroy</on_poweroff>
+  <on_reboot>restart</on_reboot>
+  <on_crash>restart</on_crash>
+  <devices>
+    <emulator>/usr/bin/qemu-system-x86_64</emulator>
+    <disk type='file' device='disk'>
+      <driver name='qemu' type='qcow2' discard='unmap'/>
+      <source file='{{ home_assistant_disk }}'/>
+      <target dev='vda' bus='virtio'/>
+    </disk>
+    <!-- macvtap: no bridge, so the host network stays as it is. Host and VM cannot reach each other. -->
+    <interface type='direct'>
+      <mac address='{{ home_assistant_mac }}'/>
+      <source dev='{{ ansible_facts['default_ipv4']['interface'] }}' mode='bridge'/>
+      <model type='virtio'/>
+    </interface>
+    <serial type='pty'/>
+    <console type='pty'/>
+    <channel type='unix'>
+      <target type='virtio' name='org.qemu.guest_agent.0'/>
+    </channel>
+    <memballoon model='virtio'/>
+    <rng model='virtio'>
+      <backend model='random'>/dev/urandom</backend>
+    </rng>
+  </devices>
+</domain>
