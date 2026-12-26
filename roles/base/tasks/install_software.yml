@@ -51,4 +51,22 @@
   when:
     - custom_software_packages is defined
     - ansible_facts['distribution'] == "Ubuntu" or ansible_facts['distribution'] == "Debian"
+
+- name: Remove Unused Packages
+  become: true
+  ansible.builtin.apt:
+    autoremove: true
+  when:
+    - ansible_facts['distribution'] == "Ubuntu" or ansible_facts['distribution'] == "Debian"
+
+# unattended-upgrades only schedules a reboot at the end of its own daily run.
+- name: Schedule Nightly Reboot If Required
+  become: true
+  ansible.builtin.command:
+    cmd: "shutdown -r {{ unattended_upgrades_reboot_time }}"
+    removes: /run/reboot-required
+    creates: /run/systemd/shutdown/scheduled
+  when:
+    - unattended_upgrades_reboot | bool
+    - ansible_facts['distribution'] == "Ubuntu" or ansible_facts['distribution'] == "Debian"
 ...
