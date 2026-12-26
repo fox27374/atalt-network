@@ -1,0 +1,35 @@
+---
+- name: Authorize agent key
+  ansible.posix.authorized_key:
+    user: "{{ agent_user }}"
+    key: "{{ agent_account.ssh_public_key }}"
+  delegate_to: "{{ item.host }}"
+  loop: "{{ agent_ssh_targets }}"
+
+- name: Remove keys of earlier installations
+  ansible.posix.authorized_key:
+    user: "{{ agent_user }}"
+    key: "{{ item.1 }}"
+    state: absent
+  delegate_to: "{{ item.0.host }}"
+  loop: "{{ agent_ssh_targets | product(agent_revoked_keys) }}"
+
+# Read over the Ansible connection, not with ssh-keyscan; podhost cannot confirm unknown host keys
+- name: Read host keys
+  ansible.builtin.slurp:
+    src: /etc/ssh/ssh_host_ed25519_key.pub
+  delegate_to: "{{ item.host }}"
+  loop: "{{ agent_ssh_targets }}"
+  register: agent_host_keys
+
+- name: Trust host keys
+  become_user: "{{ agent_user }}"
+  ansible.builtin.known_hosts:
+    name: "{{ item.1 }}"
+    key: "{{ item.1 }} {{ (item.0.content | b64decode).split()[:2] | join(' ') }}"
+  loop: >-
+    {{ (agent_host_keys.results | zip(agent_ssh_targets | map(attribute='host')) | list)
+       + (agent_host_keys.results | zip(agent_ssh_targets | map(attribute='name')) | list) }}
+  loop_control:
+    label: "{{ item.1 }}"
+...

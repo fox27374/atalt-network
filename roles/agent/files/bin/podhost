@@ -1,0 +1,15 @@
+#!/bin/bash
+# Run a command for the current repo on the container host (ataltpr06).
+# Copies the repo's tracked and new, non-ignored files fresh to ~/work/<repo> there first.
+# Runs for the same repo are serialized by a lock on the host, so a second run
+# waits instead of deleting the tree and stack the first one is still using.
+# Usage: podhost make smoke
+set -euo pipefail
+[ $# -gt 0 ] || { echo "usage: podhost <command>" >&2; exit 2; }
+HOST=claude@ataltpr06.lnxnet.org
+top=$(git rev-parse --show-toplevel)
+repo=$(basename "$top")
+cd "$top"
+run="rm -rf ~/work/$repo && mkdir -p ~/work/$repo && tar -xf - -C ~/work/$repo && cd ~/work/$repo && $*"
+git ls-files -z -co --exclude-standard | tar --null -T - -cf - \
+  | ssh -o BatchMode=yes "$HOST" "mkdir -p ~/work && flock ~/work/.$repo.lock bash -c $(printf '%q' "$run")"
