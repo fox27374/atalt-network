@@ -12,5 +12,7 @@ splunk_app_files:
   - {key: host_detail.xml, path: default/data/ui/views/host_detail.xml}
   - {key: dns_blocky.xml, path: default/data/ui/views/dns_blocky.xml}
   - {key: wireguard_bird.xml, path: default/data/ui/views/wireguard_bird.xml}
+  - {key: ssh_security.xml, path: default/data/ui/views/ssh_security.xml}
+  - {key: macros.conf, path: default/macros.conf}
   - {key: default.meta, path: metadata/default.meta}
 ...

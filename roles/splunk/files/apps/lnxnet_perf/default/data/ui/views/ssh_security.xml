@@ -1,0 +1,522 @@
+<dashboard version="2" theme="dark">
+  <label>SSH Security</label>
+  <definition><![CDATA[
+{
+  "title": "SSH Security",
+  "description": "SSH logins, failed attempts and fail2ban bans from the systemd journal and fail2ban.log.",
+  "inputs": {
+    "input_global_trp": {
+      "type": "input.timerange",
+      "title": "Time range",
+      "options": {
+        "token": "global_time",
+        "defaultValue": "-24h@h,now"
+      }
+    },
+    "input_host": {
+      "type": "input.dropdown",
+      "title": "Host",
+      "options": {
+        "items": [
+          {
+            "label": "All",
+            "value": "*"
+          },
+          {
+            "label": "ataltpr05",
+            "value": "ataltpr05"
+          },
+          {
+            "label": "ataltpr06",
+            "value": "ataltpr06"
+          },
+          {
+            "label": "ataltrp01",
+            "value": "ataltrp01"
+          },
+          {
+            "label": "ataltrp02",
+            "value": "ataltrp02"
+          },
+          {
+            "label": "atwatrp02",
+            "value": "atwatrp02"
+          },
+          {
+            "label": "dk-gate",
+            "value": "dk-gate"
+          }
+        ],
+        "token": "ssh_host",
+        "defaultValue": "*"
+      }
+    }
+  },
+  "defaults": {
+    "dataSources": {
+      "ds.search": {
+        "options": {
+          "queryParameters": {
+            "earliest": "$global_time.earliest$",
+            "latest": "$global_time.latest$"
+          },
+          "refresh": "1m",
+          "refreshType": "delay"
+        }
+      }
+    }
+  },
+  "dataSources": {
+    "ds_ok": {
+      "type": "ds.search",
+      "name": "ds_ok",
+      "options": {
+        "query": "search `ssh_auth(\"$ssh_host$\")` | stats count(eval(result=\"success\")) AS n"
+      }
+    },
+    "ds_ok_ext": {
+      "type": "ds.search",
+      "name": "ds_ok_ext",
+      "options": {
+        "query": "search `ssh_auth(\"$ssh_host$\")` | stats count(eval(result=\"success\" AND origin=\"internet\")) AS n"
+      }
+    },
+    "ds_suspect": {
+      "type": "ds.search",
+      "name": "ds_suspect",
+      "options": {
+        "query": "search `ssh_auth(\"$ssh_host$\")` | sort 0 _time | streamstats count(eval(result=\"failed\")) AS failed_before BY src | where result=\"success\" AND failed_before>=5 | stats count AS n"
+      }
+    },
+    "ds_fail": {
+      "type": "ds.search",
+      "name": "ds_fail",
+      "options": {
+        "query": "search `ssh_auth(\"$ssh_host$\")` | stats count(eval(result=\"failed\")) AS n"
+      }
+    },
+    "ds_attackers": {
+      "type": "ds.search",
+      "name": "ds_attackers",
+      "options": {
+        "query": "search `ssh_auth(\"$ssh_host$\")` | where result=\"failed\" AND origin=\"internet\" | stats dc(src) AS n"
+      }
+    },
+    "ds_banned": {
+      "type": "ds.search",
+      "name": "ds_banned",
+      "options": {
+        "query": "search `fail2ban_actions(\"$ssh_host$\")` | stats latest(action) AS last BY host jail src | stats count(eval(last!=\"Unban\")) AS n",
+        "queryParameters": {
+          "earliest": "-8d",
+          "latest": "now"
+        }
+      }
+    },
+    "ds_fail_time": {
+      "type": "ds.search",
+      "name": "ds_fail_time",
+      "options": {
+        "query": "search `ssh_auth(\"$ssh_host$\")` | where result=\"failed\" | timechart count BY host"
+      }
+    },
+    "ds_ok_time": {
+      "type": "ds.search",
+      "name": "ds_ok_time",
+      "options": {
+        "query": "search `ssh_auth(\"$ssh_host$\")` | where result=\"success\" | timechart count BY user"
+      }
+    },
+    "ds_logins": {
+      "type": "ds.search",
+      "name": "ds_logins",
+      "options": {
+        "query": "search `ssh_auth(\"$ssh_host$\")` | where result=\"success\" | sort 0 - _time | head 100 | iplocation src | eval time=strftime(_time,\"%Y-%m-%d %H:%M:%S\") | table time host user method src origin Country | rename Country AS country"
+      }
+    },
+    "ds_suspects": {
+      "type": "ds.search",
+      "name": "ds_suspects",
+      "options": {
+        "query": "search `ssh_auth(\"$ssh_host$\")` | sort 0 _time | streamstats count(eval(result=\"failed\")) AS failed_before BY src | where result=\"success\" AND failed_before>=5 | sort 0 - _time | eval time=strftime(_time,\"%Y-%m-%d %H:%M:%S\") | table time host user src failed_before | rename failed_before AS \"failed before\""
+      }
+    },
+    "ds_top_ips": {
+      "type": "ds.search",
+      "name": "ds_top_ips",
+      "options": {
+        "query": "search `ssh_auth(\"$ssh_host$\")` | where result=\"failed\" AND origin=\"internet\" | stats count AS attempts dc(user) AS \"users tried\" values(host) AS hosts max(_time) AS _time BY src | sort - attempts | head 50 | iplocation src | eval time=strftime(_time,\"%Y-%m-%d %H:%M:%S\") | table src Country attempts \"users tried\" hosts time | rename Country AS country time AS \"last seen\""
+      }
+    },
+    "ds_top_users": {
+      "type": "ds.search",
+      "name": "ds_top_users",
+      "options": {
+        "query": "search `ssh_auth(\"$ssh_host$\")` | where result=\"failed\" | eval user=if(user=\"\",\"(empty)\",user) | stats count AS attempts BY user | sort - attempts | head 10"
+      }
+    },
+    "ds_bans": {
+      "type": "ds.search",
+      "name": "ds_bans",
+      "options": {
+        "query": "search `fail2ban_actions(\"$ssh_host$\")` | sort 0 - _time | head 100 | iplocation src | eval time=strftime(_time,\"%Y-%m-%d %H:%M:%S\") | table time host jail action src Country | rename Country AS country"
+      }
+    },
+    "ds_countries": {
+      "type": "ds.search",
+      "name": "ds_countries",
+      "options": {
+        "query": "search `ssh_auth(\"$ssh_host$\")` | where result=\"failed\" AND origin=\"internet\" | iplocation src | eval country=if(isnull(Country) OR Country=\"\",\"unknown\",Country) | stats count AS attempts BY country | sort - attempts | head 10"
+      }
+    }
+  },
+  "visualizations": {
+    "v_ok": {
+      "type": "splunk.singlevalue",
+      "title": "Successful logins",
+      "dataSources": {
+        "primary": "ds_ok"
+      },
+      "options": {
+        "trendDisplay": "off",
+        "majorColor": "#118832"
+      }
+    },
+    "v_ok_ext": {
+      "type": "splunk.singlevalue",
+      "title": "Logins from the internet",
+      "dataSources": {
+        "primary": "ds_ok_ext"
+      },
+      "options": {
+        "trendDisplay": "off",
+        "majorColor": "> majorValue | rangeValue(thr)"
+      },
+      "context": {
+        "thr": [
+          {
+            "to": 1,
+            "value": "#118832"
+          },
+          {
+            "from": 1,
+            "value": "#cba700"
+          }
+        ]
+      }
+    },
+    "v_suspect": {
+      "type": "splunk.singlevalue",
+      "title": "Logins after 5+ failures",
+      "dataSources": {
+        "primary": "ds_suspect"
+      },
+      "options": {
+        "trendDisplay": "off",
+        "majorColor": "> majorValue | rangeValue(thr)"
+      },
+      "context": {
+        "thr": [
+          {
+            "to": 1,
+            "value": "#118832"
+          },
+          {
+            "from": 1,
+            "value": "#d41f1f"
+          }
+        ]
+      }
+    },
+    "v_fail": {
+      "type": "splunk.singlevalue",
+      "title": "Failed attempts",
+      "dataSources": {
+        "primary": "ds_fail"
+      },
+      "options": {
+        "trendDisplay": "off",
+        "majorColor": "#cba700"
+      }
+    },
+    "v_attackers": {
+      "type": "splunk.singlevalue",
+      "title": "Attacking internet IPs",
+      "dataSources": {
+        "primary": "ds_attackers"
+      },
+      "options": {
+        "trendDisplay": "off",
+        "majorColor": "#cba700"
+      }
+    },
+    "v_banned": {
+      "type": "splunk.singlevalue",
+      "title": "Banned now (fail2ban)",
+      "dataSources": {
+        "primary": "ds_banned"
+      },
+      "options": {
+        "trendDisplay": "off",
+        "majorColor": "#118832"
+      }
+    },
+    "v_fail_time": {
+      "type": "splunk.column",
+      "title": "Failed attempts by host",
+      "dataSources": {
+        "primary": "ds_fail_time"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "xAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true,
+        "stackMode": "stacked"
+      }
+    },
+    "v_ok_time": {
+      "type": "splunk.column",
+      "title": "Successful logins by user",
+      "dataSources": {
+        "primary": "ds_ok_time"
+      },
+      "options": {
+        "yAxisTitleText": "",
+        "xAxisTitleText": "",
+        "legendDisplay": "bottom",
+        "showYMajorGridLines": true,
+        "stackMode": "stacked"
+      }
+    },
+    "v_logins": {
+      "type": "splunk.table",
+      "title": "Recent successful logins",
+      "dataSources": {
+        "primary": "ds_logins"
+      },
+      "options": {
+        "count": 10,
+        "columnFormat": {
+          "origin": {
+            "rowBackgroundColors": "> table | seriesByName(\"origin\") | matchValue(originColors)"
+          }
+        }
+      },
+      "context": {
+        "originColors": [
+          {
+            "match": "internal",
+            "value": "#118832"
+          },
+          {
+            "match": "internet",
+            "value": "#cba700"
+          }
+        ]
+      }
+    },
+    "v_suspects": {
+      "type": "splunk.table",
+      "title": "Logins after 5+ failures from the same IP",
+      "dataSources": {
+        "primary": "ds_suspects"
+      },
+      "options": {
+        "count": 10
+      }
+    },
+    "v_top_ips": {
+      "type": "splunk.table",
+      "title": "Top attacking IPs",
+      "dataSources": {
+        "primary": "ds_top_ips"
+      },
+      "options": {
+        "count": 10
+      }
+    },
+    "v_top_users": {
+      "type": "splunk.bar",
+      "title": "Top user names tried",
+      "dataSources": {
+        "primary": "ds_top_users"
+      },
+      "options": {}
+    },
+    "v_bans": {
+      "type": "splunk.table",
+      "title": "fail2ban actions",
+      "dataSources": {
+        "primary": "ds_bans"
+      },
+      "options": {
+        "count": 10
+      }
+    },
+    "v_countries": {
+      "type": "splunk.bar",
+      "title": "Failed attempts by country",
+      "dataSources": {
+        "primary": "ds_countries"
+      },
+      "options": {}
+    }
+  },
+  "layout": {
+    "type": "absolute",
+    "options": {
+      "width": 1440,
+      "height": 1475,
+      "display": "auto"
+    },
+    "structure": [
+      {
+        "item": "v_ok",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "w": 230,
+          "h": 120
+        }
+      },
+      {
+        "item": "v_ok_ext",
+        "type": "block",
+        "position": {
+          "x": 242,
+          "y": 0,
+          "w": 230,
+          "h": 120
+        }
+      },
+      {
+        "item": "v_suspect",
+        "type": "block",
+        "position": {
+          "x": 484,
+          "y": 0,
+          "w": 230,
+          "h": 120
+        }
+      },
+      {
+        "item": "v_fail",
+        "type": "block",
+        "position": {
+          "x": 726,
+          "y": 0,
+          "w": 230,
+          "h": 120
+        }
+      },
+      {
+        "item": "v_attackers",
+        "type": "block",
+        "position": {
+          "x": 968,
+          "y": 0,
+          "w": 230,
+          "h": 120
+        }
+      },
+      {
+        "item": "v_banned",
+        "type": "block",
+        "position": {
+          "x": 1210,
+          "y": 0,
+          "w": 230,
+          "h": 120
+        }
+      },
+      {
+        "item": "v_fail_time",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 135,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_ok_time",
+        "type": "block",
+        "position": {
+          "x": 730,
+          "y": 135,
+          "w": 710,
+          "h": 260
+        }
+      },
+      {
+        "item": "v_logins",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 410,
+          "w": 900,
+          "h": 340
+        }
+      },
+      {
+        "item": "v_suspects",
+        "type": "block",
+        "position": {
+          "x": 915,
+          "y": 410,
+          "w": 525,
+          "h": 340
+        }
+      },
+      {
+        "item": "v_top_ips",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 765,
+          "w": 900,
+          "h": 340
+        }
+      },
+      {
+        "item": "v_top_users",
+        "type": "block",
+        "position": {
+          "x": 915,
+          "y": 765,
+          "w": 525,
+          "h": 340
+        }
+      },
+      {
+        "item": "v_bans",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 1120,
+          "w": 900,
+          "h": 340
+        }
+      },
+      {
+        "item": "v_countries",
+        "type": "block",
+        "position": {
+          "x": 915,
+          "y": 1120,
+          "w": 525,
+          "h": 340
+        }
+      }
+    ],
+    "globalInputs": [
+      "input_global_trp",
+      "input_host"
+    ]
+  }
+}
+]]></definition>
+</dashboard>
