@@ -23,4 +23,6 @@ setup_ssh: true
 # Public SSH with password login for the users in ssh_users, except ansible (key only)
 password_auth: true
 setup_fail2ban: true
+# Host clock is UTC; 03:00 is 04:00 CET / 05:00 CEST
+unattended_upgrades_reboot_time: "03:00"
 ...
