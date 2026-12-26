@@ -1,0 +1,50 @@
+---
+# A version bump needs its new checksum too. The k3s one also needs -e k3s_upgrade=true
+k3s_version: v1.34.6+k3s1
+k3s_checksum: sha256:7c81556ac1212213a07180f92eca57db8caef886e58bbad15e9dada10782c10d
+k3s_installer_checksum: sha256:40b487f0d8ef4f5d1bf422e7bb6228cc7789c40ecc66c5ab067d396bbee9816e
+k3s_upgrade: false
+
+# Cannot be changed on an existing cluster
+k3s_cluster_cidr: 172.20.0.0/16
+k3s_service_cidr: 172.21.0.0/16
+k3s_cluster_dns: 172.21.0.10
+
+# Compared word for word with the installed service, so keep the order
+k3s_server_args:
+  - server
+  - --cluster-init
+  - --flannel-backend=none
+  - --disable-network-policy
+  - --disable
+  - servicelb
+  - --disable
+  - traefik
+  - --disable
+  - metrics-server
+  - --write-kubeconfig-mode
+  - "0644"
+  - "--cluster-cidr={{ k3s_cluster_cidr }}"
+  - "--service-cidr={{ k3s_service_cidr }}"
+  - "--cluster-dns={{ k3s_cluster_dns }}"
+
+helm_version: v4.1.3
+helm_checksum: sha256:02ce9722d541238f81459938b84cf47df2fdf1187493b4bfb2346754d82a4700
+
+gateway_api_version: v1.4.1
+# crd: last CRD in the file, so a half-applied file is applied again
+gateway_api_manifests:
+  - name: standard-install.yaml
+    url: "https://github.com/kubernetes-sigs/gateway-api/releases/download/{{ gateway_api_version }}/standard-install.yaml"
+    checksum: sha256:73b91b77f6be023a8c92c969fc664e5bd3b1a28aea59eac9ebc904607354dad2
+    crd: referencegrants.gateway.networking.k8s.io
+  # Experimental, but Cilium 1.19 requires it
+  - name: tlsroutes.yaml
+    url: "https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/{{ gateway_api_version }}/config/crd/experimental/gateway.networking.k8s.io_tlsroutes.yaml"
+    checksum: sha256:1dee8d7e1a56dadf0e88466bfef8a8afc5664a94e95d6b2fb812f03d0b198748
+    crd: tlsroutes.gateway.networking.k8s.io
+
+cilium_version: 1.19.2
+# Address Cilium reaches the API server on; it replaces kube-proxy, so not the service IP
+cilium_k8s_service_host: "{{ inventory_hostname }}"
+...
