@@ -48,7 +48,7 @@ Splunk data and the etcd snapshots exist only on ataltpr06. They are not backed 
 
 ## Rebuild ataltpr05
 
-ataltpr05 is the agent box: Claude Code and T3 Code run there as user `claude`, without sudo. `agent.yml` sets it up on Ubuntu 26.04 and refuses other systems.
+ataltpr05 is the agent box: Claude Code and T3 Code run there as user `claude`, without sudo. `agent.yml` sets it up on Debian 13 and refuses other systems.
 
 1. Move Home Assistant first (`roles/home_assistant/README.md`). The reinstall deletes everything on ataltpr05.
 2. On ataltpr05, stop T3 Code so that its database is copied complete. This ends all agent sessions:
@@ -61,16 +61,17 @@ ataltpr05 is the agent box: Claude Code and T3 Code run there as user `claude`, 
         sudo cat /var/backups/ataltpr05/status
         sudo zstd -t /var/backups/ataltpr05/data.tar.zst && echo backup ok
 
-4. Install Ubuntu Server 26.04 with the static address 10.140.60.249, host name `ataltpr05`, user `dkofler` and the OpenSSH server.
+4. Install Debian 13 (amd64 netinst) with host name `ataltpr05`, domain `lnxnet.org` and user `dkofler`. Set the network up by hand with the static address 10.140.60.249. Leave the root password empty, so that `dkofler` gets sudo. Select only "SSH server" and "standard system utilities", no desktop.
 5. On rp01, as `claude`, create the `ansible` user:
 
         ssh-keygen -R 10.140.60.249
         KEY=$(ssh-keygen -y -f ~/.ssh/id_atalt_ansible)
-        ssh -t dkofler@10.140.60.249 "sudo sh -c 'useradd -m -s /bin/bash ansible; install -d -m 700 -o ansible -g ansible /home/ansible/.ssh; echo $KEY > /home/ansible/.ssh/authorized_keys; chown ansible: /home/ansible/.ssh/authorized_keys; chmod 600 /home/ansible/.ssh/authorized_keys; echo \"ansible ALL=(ALL) NOPASSWD:ALL\" > /etc/sudoers.d/ansible; chmod 440 /etc/sudoers.d/ansible'"
+        ssh -t dkofler@10.140.60.249 "sudo sh -c 'apt-get install -y python3; useradd -m -s /bin/bash ansible; install -d -m 700 -o ansible -g ansible /home/ansible/.ssh; echo $KEY > /home/ansible/.ssh/authorized_keys; chown ansible: /home/ansible/.ssh/authorized_keys; chmod 600 /home/ansible/.ssh/authorized_keys; echo \"ansible ALL=(ALL) NOPASSWD:ALL\" > /etc/sudoers.d/ansible; chmod 440 /etc/sudoers.d/ansible'"
 
 6. On rp01, deploy:
 
         cd ~/atalt-network && git pull --ff-only
+        export PATH=~/venv-ansible/bin:$PATH
         ansible-galaxy collection install -r requirements.yml
         ansible-playbook install_base.yml --limit 10.140.60.249
         ansible-playbook firewall.yml --limit 10.140.60.249

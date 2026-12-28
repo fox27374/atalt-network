@@ -2,12 +2,14 @@
 agent_user: claude
 agent_home: "/home/{{ agent_user }}"
 
+agent_go_version: "1.26"
 agent_packages:
   - acl  # Ansible needs it to become an unprivileged user
   - curl
+  - dbus-user-session  # user services such as T3 Code
   - gh
   - git
-  - golang-go
+  - "golang-{{ agent_go_version }}-go"  # from backports
   - jq
   - make
   - nodejs
