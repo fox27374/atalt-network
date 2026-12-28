@@ -1,7 +1,11 @@
 ---
 # ataltpr05.lnxnet.org
-# MicroShift/OVN needs firewalld; managed separately.
-firewall_enabled: false
-# Agent box with MicroShift: a reboot kills running sessions, so reboot it by hand
-unattended_upgrades_reboot: false
+# shortcut: false on the old RHEL installation, where MicroShift needs firewalld; drop the line after the reinstall
+firewall_enabled: "{{ ansible_facts['os_family'] == 'Debian' }}"
+firewall_host_rules:
+  - port: 3773
+    proto: tcp
+    comment: t3 code
+# Last of all hosts: a reboot interrupts running agent sessions
+unattended_upgrades_reboot_time: "05:20"
 ...

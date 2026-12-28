@@ -1,0 +1,64 @@
+---
+# Also protects the old RHEL installation: running there would revoke the key it still uses
+- name: Assert supported distribution
+  ansible.builtin.assert:
+    that: ansible_facts['os_family'] == 'Debian'
+    fail_msg: The agent role needs Ubuntu 26.04
+
+- name: Install packages
+  ansible.builtin.apt:
+    name: "{{ agent_packages }}"
+    update_cache: true
+    cache_valid_time: 3600
+
+# The box is a laptop
+- name: Create logind config directory
+  ansible.builtin.file:
+    path: /etc/systemd/logind.conf.d
+    state: directory
+    mode: '0755'
+
+- name: Keep running with the lid closed
+  ansible.builtin.copy:
+    dest: /etc/systemd/logind.conf.d/atalt-lid.conf
+    content: |
+      # Managed by Ansible (roles/agent)
+      [Login]
+      HandleLidSwitch=ignore
+      HandleLidSwitchExternalPower=ignore
+    owner: root
+    group: root
+    mode: '0644'
+  register: agent_logind
+
+- name: Reload logind
+  ansible.builtin.systemd:
+    name: systemd-logind.service
+    state: reloaded
+  when: agent_logind is changed  # noqa: no-handler
+
+# No sudo: what the agent needs from root goes into this role
+- name: Create agent user
+  ansible.builtin.user:
+    name: "{{ agent_user }}"
+    shell: /bin/bash
+    groups: []
+    append: false
+    generate_ssh_key: true
+    ssh_key_type: ed25519
+    ssh_key_file: .ssh/id_ed25519
+    ssh_key_comment: "{{ agent_user }}@{{ ansible_facts['hostname'] }}"
+  register: agent_account
+
+- name: Start user services at boot
+  ansible.builtin.command:
+    argv: [loginctl, enable-linger, "{{ agent_user }}"]
+    creates: "/var/lib/systemd/linger/{{ agent_user }}"
+
+- name: Setup SSH access to other hosts
+  ansible.builtin.import_tasks: ssh.yml
+
+- name: Setup Claude Code and T3 Code
+  become_user: "{{ agent_user }}"
+  ansible.builtin.import_tasks: tools.yml
+...
