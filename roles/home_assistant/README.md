@@ -1,6 +1,6 @@
 # home_assistant
 
-Home Assistant OS as a KVM virtual machine on ataltpr06 (10.140.60.251, port 8123).
+Home Assistant OS as a KVM virtual machine on ataltpr06 (10.140.60.251, port 80).
 
 Run: `~/venv-ansible/bin/ansible-playbook home_assistant.yml`
 
@@ -36,7 +36,7 @@ Do this before ataltpr05 is reinstalled: the reinstall destroys the disk. Never 
 
         sudo install -o root -g root -m 0600 ~/home-assistant.qcow2 /var/lib/libvirt/images/home-assistant.qcow2
 
-4. On rp01, start it: `~/venv-ansible/bin/ansible-playbook home_assistant.yml`. Then open http://10.140.60.251:8123 and check that devices and history are there.
+4. On rp01, start it: `~/venv-ansible/bin/ansible-playbook home_assistant.yml`. Then open http://10.140.60.251 and check that devices and history are there.
 5. On ataltpr06, delete the copy: `rm ~/home-assistant.qcow2`.
 
 To go back before the reinstall: `sudo virsh shutdown home-assistant` on ataltpr06, then `sudo virsh start home-assistant` on ataltpr05.
