@@ -104,7 +104,7 @@
 - name: Wait for Home Assistant
   ansible.builtin.wait_for:
     host: "{{ home_assistant_ip }}"
-    port: 8123
+    port: 80
     timeout: 600
   delegate_to: localhost
   become: false
