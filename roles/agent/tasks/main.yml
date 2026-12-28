@@ -2,14 +2,37 @@
 # Also protects the old RHEL installation: running there would revoke the key it still uses
 - name: Assert supported distribution
   ansible.builtin.assert:
-    that: ansible_facts['os_family'] == 'Debian'
-    fail_msg: The agent role needs Ubuntu 26.04
+    that: ansible_facts['distribution'] == 'Debian' and ansible_facts['distribution_major_version'] == '13'
+    fail_msg: The agent role needs Debian 13
+
+# Debian 13 itself has Go 1.24. Backports packages are only installed when named, so nothing else changes.
+- name: Add Debian backports
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/backports.sources
+    content: |
+      Types: deb
+      URIs: http://deb.debian.org/debian
+      Suites: trixie-backports
+      Components: main
+      Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+    owner: root
+    group: root
+    mode: '0644'
+  register: agent_backports
 
 - name: Install packages
   ansible.builtin.apt:
     name: "{{ agent_packages }}"
     update_cache: true
-    cache_valid_time: 3600
+    cache_valid_time: "{{ 0 if agent_backports is changed else 3600 }}"
+
+# The versioned Go package does not install the commands into the PATH
+- name: Link Go commands
+  ansible.builtin.file:
+    src: "/usr/lib/go-{{ agent_go_version }}/bin/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+  loop: [go, gofmt]
 
 # The box is a laptop
 - name: Create logind config directory
