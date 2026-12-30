@@ -17,6 +17,24 @@ receivers:
     # Drop the collector's own log lines: export errors would otherwise loop back in
     - type: filter
       expr: 'body._SYSTEMD_UNIT == "otelcol-contrib.service"'
+    # Passing podman health checks: about 3 KB each, every few seconds per container. Failing ones are kept
+    - type: filter
+      expr: 'body.PODMAN_EVENT == "health_status" and body.PODMAN_HEALTH_STATUS == "healthy"'
+    # Keep only these journald fields: the rest (_CMDLINE above all) is most of the Splunk licence volume.
+    # The Splunk dashboards need MESSAGE, SYSLOG_IDENTIFIER and CONTAINER_NAME
+    - type: retain
+      fields:
+      - body.MESSAGE
+      - body.PRIORITY
+      - body.SYSLOG_IDENTIFIER
+      - body.CONTAINER_NAME
+      - body.UNIT
+      - body.USER_UNIT
+      - body._SYSTEMD_UNIT
+      - body._SYSTEMD_USER_UNIT
+      - body._COMM
+      - body._PID
+      - body._UID
   filelog/fail2ban:
     include:
     - /var/log/fail2ban.log
